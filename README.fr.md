@@ -1,0 +1,54 @@
+# macDIC
+
+[English](README.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [Español](README.es.md) · **Français** · [Deutsch](README.de.md)
+
+Cherchez, comparez et rassemblez des mots anglais grâce aux dictionnaires intégrés à macOS. L'outil s'adresse surtout aux Coréens qui apprennent l'anglais.
+
+macDIC est une **app de barre des menus** autonome, qui ne nécessite aucun autre logiciel. Elle fonctionne sous macOS 14 ou ultérieur (26 ou ultérieur pour les explications par IA) et existe en coréen et en anglais.
+
+## Installation
+
+Téléchargez `macDIC-<version>.zip` depuis [Releases](https://github.com/General-n-Company/macDIC/releases/latest), décompressez-le et placez macDIC dans le dossier Applications.
+
+## Avant de commencer : télécharger les dictionnaires
+
+Activez les dictionnaires voulus dans les réglages de l'app Dictionnaire et macOS les télécharge. macDIC utilise par défaut :
+
+- Dictionnaire New Ace anglais-coréen / coréen-anglais
+- New Oxford American Dictionary
+- Oxford American Writer's Thesaurus
+
+Ce dépôt ne contient aucun dictionnaire. macDIC lit ceux de votre Mac.
+
+## Fonctions
+
+- **Recherche rapide :** appuyez sur votre raccourci et commencez à écrire. Les sens s'affichent au fil de la saisie, en anglais ou en coréen. Entrée affiche le sens complet et les exemples, ⌘Entrée enregistre le mot et ⌥Entrée le compare.
+- **Recherche et comparaison :** saisissez jusqu'à quatre mots séparés par des virgules pour voir côte à côte leurs sens, exemples et synonymes. Avec un mot coréen, l'app compare les mots anglais correspondants.
+- **Différences :** l'IA d'Apple intégrée à votre Mac explique ce qui distingue les mots et choisit celui qui convient à votre phrase. Elle répond en coréen ou en anglais et peut se tromper : vérifiez aussi les définitions. Il faut macOS 26 ou ultérieur, un Mac avec puce Apple (M1 ou ultérieure) et Apple Intelligence activé. Sans Apple Intelligence, tout le reste fonctionne.
+- **Carnet de vocabulaire :** enregistrez sens, exemples et notes, puis exportez-les en CSV. Les mots supprimés peuvent être récupérés dans la corbeille. Les réglages permettent de grouper les mots par langue.
+- **Synchro iCloud :** synchronise le carnet entre les Mac du même compte Apple, via votre propre iCloud Drive. Activée dès le premier lancement, elle se désactive dans les réglages pour tout garder sur ce Mac. Un nouveau Mac reprend aussi la langue, le raccourci et le choix des dictionnaires. Un dossier Dropbox peut servir à la place.
+- **Raccourci :** choisissez les touches qui affichent ou masquent l'app. Aucune n'est définie au départ. La recherche rapide s'ouvre avec le clavier anglais de votre Mac et le clavier d'origine revient à la fermeture. Vous pouvez choisir un autre clavier ou désactiver cette option.
+- **Clavier :** Toutes les fonctions s'utilisent sans souris. Appuyez sur Tab pour atteindre les boutons, sur les flèches pour choisir et sur Entrée pour valider. Dans la recherche rapide, → complète le mot. Dans la fenêtre principale, ⌘1, ⌘2 et ⌘3 changent de vue et ⌘F va au champ de recherche. Échap revient d'une étape : de la comparaison à la fenêtre de recherche, puis la ferme.
+- **Langue :** celle du système par défaut. S'il n'est pas en coréen, l'app s'affiche en anglais.
+- **Mises à jour :** l'app cherche une nouvelle version une fois par jour et la signale discrètement dans la barre des menus. Cette option peut être désactivée.
+
+Le carnet est enregistré dans `~/Library/Application Support/macDIC/vocabulary.json`, avec une sauvegarde par jour dans le dossier `Backups`.
+
+## Bon à savoir
+
+macDIC interroge chaque dictionnaire au moyen de fonctions de DictionaryServices qu'Apple ne documente pas. Une mise à jour de macOS peut les rendre inopérantes, et l'app ne peut pas être proposée sur l'App Store. Il s'agit d'un projet personnel, sans lien avec Apple ou les éditeurs des dictionnaires.
+
+## Compiler depuis les sources
+
+Xcode 26 ou une version ultérieure est nécessaire.
+
+```sh
+./build.sh test            # lance les tests
+./build.sh app install     # compile l'app et l'installe dans /Applications
+```
+
+Sans certificat Developer ID, l'app est signée uniquement pour votre propre Mac.
+
+## Licence
+
+macDIC est un logiciel gratuit et open source, sous [licence MIT](LICENSE.txt). Chacun peut l'utiliser, le modifier et le redistribuer à condition de conserver la mention de copyright. La licence ne couvre que macDIC ; le contenu des dictionnaires appartient à leurs éditeurs. Les mises à jour sont gérées par [Sparkle](https://sparkle-project.org), qui a sa propre licence.

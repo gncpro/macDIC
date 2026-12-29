@@ -1,0 +1,54 @@
+# macDIC
+
+**English** · [한국어](README.ko.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md)
+
+Look up, compare, and collect English words using the dictionaries built into macOS. Made mainly for Korean learners of English.
+
+macDIC is a **menu bar app** that works on its own. It needs macOS 14 or later (26 or later for AI explanations) and is available in English and Korean.
+
+## Install
+
+Download `macDIC-<version>.zip` from [Releases](https://github.com/General-n-Company/macDIC/releases/latest), unzip it, and move macDIC to your Applications folder.
+
+## First, download the dictionaries
+
+Turn on the dictionaries you want in the Dictionary app's settings, and macOS downloads them. macDIC uses these by default:
+
+- New Ace English–Korean / Korean–English Dictionary
+- New Oxford American Dictionary
+- Oxford American Writer's Thesaurus
+
+This repository contains no dictionary content. macDIC reads the dictionaries on your own Mac.
+
+## Features
+
+- **Quick Search:** Press your shortcut and start typing. Meanings appear as you type, in English or Korean. Press Enter to see the full meaning and examples, ⌘Enter to save the word, or ⌥Enter to compare it.
+- **Look Up & Compare:** Enter up to four words separated by commas to see meanings, examples, and synonyms side by side. Enter a Korean word to compare the English words that match it.
+- **Differences:** The Apple AI built into your Mac explains how the words differ and picks the one that fits your sentence. It can be wrong, so check the definitions too. This needs macOS 26 or later, a Mac with Apple silicon (M1 or later), and Apple Intelligence turned on. Without Apple Intelligence, everything else still works.
+- **Word List:** Save meanings, examples, and notes, and export them as CSV. Deleted words can be restored from the Trash. You can group words by language in Settings.
+- **iCloud Sync:** Your word list is kept in sync, through your own iCloud Drive, on Macs with the same Apple Account. It is on from the first launch, and you can turn it off in Settings to keep words only on this Mac. A new Mac also starts with your language, shortcut, and dictionary choices. You can use a Dropbox folder instead.
+- **Shortcut:** Choose your own keys to show or hide the app. None is set at first. Quick Search opens with your Mac's English keyboard, and your original keyboard returns when it closes. You can pick another keyboard or turn this off.
+- **Keyboard:** Every function works without a mouse. Press Tab to reach the buttons, the arrow keys to choose, and Return to press. In the quick search, → completes the word. In the main window, ⌘1, ⌘2 and ⌘3 switch views, and ⌘F goes to the search field. Esc goes back one step: from a comparison to the search popup, then out of it.
+- **Language:** Follows your system by default. You can switch to Korean or English in Settings.
+- **Updates:** Checks for a new version once a day and shows it quietly in the menu bar. You can turn this off.
+
+Your word list is stored in `~/Library/Application Support/macDIC/vocabulary.json`, with one backup per day in the `Backups` folder.
+
+## Good to know
+
+macDIC reads individual dictionaries through DictionaryServices features that Apple does not document. A macOS update could break them, and the app can't be offered on the App Store. This is a personal project, not affiliated with Apple or the dictionary publishers.
+
+## Build from source
+
+You need Xcode 26 or later.
+
+```sh
+./build.sh test            # run the tests
+./build.sh app install     # build the app and install it in /Applications
+```
+
+Without a Developer ID certificate, the app is signed for use on your own Mac only.
+
+## License
+
+macDIC is free and open source under the [MIT License](LICENSE.txt). You may use, modify and redistribute it as long as you keep the copyright notice. The license covers macDIC only. Dictionary content belongs to its publishers. Updates are handled by [Sparkle](https://sparkle-project.org), which has its own license.

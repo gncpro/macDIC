@@ -1,0 +1,103 @@
+import Foundation
+
+/// 검색 결과 한 줄
+struct Row: Identifiable {
+    enum Kind { case sense, korean, suggested, single, guess, back }   // 뜻, 한→영 후보, 추천 단어, 낱말로 찾기, 철자 추천, 돌아가기
+    let id = UUID()
+    let kind: Kind, word: String      // word: 다시 찾거나 자동완성할 단어
+    var source: String? = nil         // 사전 ID
+    var title = "", detail = "", copy = ""
+    var saving: (meaning: String, example: String)? = nil
+    var compare: [String] = []
+    var more: [String] = []           // 펼쳤을 때 보여 줄 예문, 어법, 사전 이름
+}
+
+/// 어떤 결과를 어떤 순서로 보여 줄지 정한다.
+struct Search {
+    static let page = 9
+    let dicts: Dictionaries, sources: [String]
+    private var english: String? { englishIDs.first(where: sources.contains) }
+
+    /// 철자 추천을 뺀 모든 결과. back은 방금 본 한→영 목록이다.
+    func rows(_ query: String, back: (query: String, words: [String])? = nil) -> [Row] {
+        let compared = wordsToCompare(query)
+        if compared.count > 1, case let found = comparison(compared), !found.isEmpty { return found }
+        if isHangul(query), sources.contains(koID), case let found = korean(query), !found.isEmpty {
+            return found + sources.filter { $0 != koID }.flatMap { senses($0, query).prefix(4) }
+        }
+        return lookup(query, back)
+    }
+
+    func senses(_ id: String, _ query: String, label: Bool = false) -> [Row] {
+        dicts.entries(id, query).flatMap { e in
+            e.senses.map { s in
+                let head = e.title + (e.pron.isEmpty ? "" : " |\(e.pron)|")
+                let title = (label ? "\(query)  —  " : "") + (s.pos.isEmpty ? "" : "[\(s.pos)] ") + s.meaning
+                return Row(kind: .sense, word: e.title, source: id, title: title, detail: head + (s.example.isEmpty ? "" : "   \(s.example)"),
+                           copy: s.meaning, saving: (title, s.example), compare: [e.title],
+                           more: (s.examples.isEmpty ? [s.example] : Array(s.examples.prefix(6))) + [s.note, dicts.name(id)])
+            }
+        }
+    }
+
+    /// 여러 단어의 뜻을 번갈아 보여 준다.
+    private func comparison(_ words: [String]) -> [Row] {
+        let main = [koID, english].compactMap { $0 }.filter(sources.contains)
+        return main.indices.flatMap { d in words.flatMap { senses(main[d], $0, label: true).prefix(max(1, (d == 0 ? 5 : 4) / words.count)) } }
+    }
+
+    /// 영어 후보 단어마다 한 줄
+    private func korean(_ query: String) -> [Row] {
+        let found = translations(of: query, in: dicts, english: english)
+        let best = (found.filter(\.confirmed) + found.filter { !$0.confirmed }).map(\.candidate.word)
+        return found.map { t in
+            let c = t.candidate
+            let en = t.definition.map { ($0.pos.isEmpty ? "" : "[\($0.pos)] ") + $0.meaning } ?? ""
+            let origin = [c.hanja, c.label].filter { !$0.isEmpty }.joined(separator: " ")
+            let title = c.word + (t.korean.isEmpty ? "" : "  —  " + t.korean)
+            return Row(kind: .korean, word: c.word, source: koID, title: title, detail: [origin, en].filter { !$0.isEmpty }.joined(separator: "   ·   "), copy: c.word,
+                       saving: ([t.korean, en].filter { !$0.isEmpty }.joined(separator: "\n"), c.examples.first ?? ""), compare: [c.word] + best.filter { $0 != c.word }.prefix(2))
+        }
+    }
+
+    private func lookup(_ query: String, _ back: (query: String, words: [String])?) -> [Row] {
+        // 결과가 있는 사전마다 한 줄씩 먼저 주고, 첫 화면의 남은 줄은 비중에 따라 나눈다.
+        let found = sources.map { senses($0, query) }
+        var take = found.map { min($0.count, 1) }
+        while take.reduce(0, +) < Self.page {
+            let open = found.indices.filter { take[$0] < found[$0].count }
+            guard let next = open.max(by: { a, b in
+                let (x, y) = (Style.of(sources[a]).weight * (take[b] + 1), Style.of(sources[b]).weight * (take[a] + 1))
+                return x == y ? a > b : x < y
+            }) else { break }
+            take[next] += 1
+        }
+        var rows = zip(found, take).flatMap { Array($0.prefix($1)) }
+        // 방금 한→영 목록에서 고른 단어이면 첫 화면 끝에 돌아가는 줄을 둔다.
+        if !rows.isEmpty, let back, back.words.contains(query.lowercased()) { rows.insert(Row(kind: .back, word: back.query), at: min(rows.count, Self.page - 1)) }
+
+        // 추천 단어는 표제어가 깔끔한 영영사전에서 먼저 찾는다.
+        var seen = Set([query.lowercased()] + rows.map { $0.word.lowercased() })
+        var words: [String] = []
+        for id in englishIDs.filter(sources.contains) + sources.filter({ !englishIDs.contains($0) }) where words.isEmpty {
+            // 한영 표제어 "학교 (學校)"는 한자를 떼고 쓴다.
+            for w in dicts.headwords(id, prefix: query, max: 60).map({ $0.replacingOccurrences(of: #" \([^)]*\)$"#, with: "", options: .regularExpression) }) where words.count < (rows.isEmpty ? Self.page : 5) {
+                if !w.contains("—"), w.lowercased().hasPrefix(query.lowercased()), seen.insert(w.lowercased()).inserted { words.append(w) }
+            }
+        }
+        // 뜻이 이미 나온 화면에서는 입력 속도를 위해 색인에 있는 추천 단어에만 뜻을 붙인다.
+        return rows + words.map { suggestion($0, .suggested, findPhrase: rows.isEmpty) }
+    }
+
+    /// 결과가 없을 때 보여 줄 단어. 철자가 맞는데 사전에 없는 표현이면 낱말별로 찾아볼 수 있게 한다.
+    func fallback(_ query: String, guesses: [String], misspelled: Bool) -> [Row] {
+        if query.contains(" "), !misspelled {
+            return key(query).split(separator: " ").map(String.init).filter { !functionWords.contains($0) }.map { suggestion($0, .single) }
+        }
+        return guesses.prefix(Self.page).map { suggestion($0, .guess) }
+    }
+
+    private func suggestion(_ w: String, _ kind: Row.Kind, findPhrase: Bool = true) -> Row {
+        Row(kind: kind, word: w, title: w, detail: sources.first.flatMap { dicts.entries($0, w, findPhrase: findPhrase).first?.senses.first?.meaning } ?? "", compare: [w])
+    }
+}

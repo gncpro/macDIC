@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key><string>com.beret21.macdic</string>
+	<key>CFBundleName</key><string>macDIC</string>
+	<key>CFBundleExecutable</key><string>macDIC</string>
+	<key>CFBundleIconFile</key><string>AppIcon</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleDevelopmentRegion</key><string>en</string>
+	<key>CFBundleShortVersionString</key><string>0.4.37</string>
+	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+	<key>LSMinimumSystemVersion</key><string>14.0</string>
+	<key>NSHumanReadableCopyright</key><string>© 2026 Yoonseok Jang (General &amp; Company)</string>
+	<key>LSUIElement</key><true/>
+	<key>NSHighResolutionCapable</key><true/>
+	<key>SUFeedURL</key><string>https://raw.githubusercontent.com/General-n-Company/macDIC/main/appcast.xml</string>
+	<key>SUPublicEDKey</key><string>cFBwTLEG3a+RMA0SIGpWpITuHaaeg7qPKeZXnOh5R64=</string>
+	<key>SUEnableAutomaticChecks</key><true/>
+	<key>SUVerifyUpdateBeforeExtraction</key><true/>
+	<key>SURequireSignedFeed</key><true/>
+	<key>SURequireFeedBundleIdentifier</key><true/>
+	<key>SUAllowsPackageUpdates</key><false/>
+</dict>
+</plist>
