@@ -105,7 +105,7 @@ struct CompareView: View {
 
     private var candidates: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(loc("비교할 영어 단어를 고르세요 (4개까지)")).font(.caption).foregroundStyle(.secondary)
+            Text(!model.languages.isEmpty ? loc("비교할 단어를 고르세요 (4개까지)") : loc("비교할 영어 단어를 고르세요 (4개까지)")).font(.caption).foregroundStyle(.secondary)
             let shown = Array(model.result.candidates.prefix(20))
             ChipGroup(id: "candidates", focus: stop, words: shown.map(\.candidate.word), chosen: model.compared, help: { w in shown.first { $0.candidate.word == w }?.korean ?? "" }, toggle: model.toggle)
         }
@@ -194,7 +194,7 @@ struct CardView: View {
     }
 }
 
-// MARK: - 영어단어장
+// MARK: - 단어장
 
 struct NotebookView: View {
     @ObservedObject var model: AppModel
@@ -286,7 +286,7 @@ struct NotebookView: View {
 
     private func export() {
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = loc("영어단어장.csv")
+        panel.nameFieldStringValue = loc("단어장.csv")
         panel.allowedContentTypes = [.commaSeparatedText]
         let csv = notebook.csv
         panel.begin { if $0 == .OK, let url = panel.url { try? csv.write(to: url, atomically: true, encoding: .utf8) } }
@@ -311,7 +311,7 @@ struct NoteDetail: View {
             field("example", loc("예문"), $note.example, 60)
             field("memo", loc("내 메모"), $note.memo, 110)
             HStack {
-                Button(note.words.count > 1 ? loc("다시 비교하기") : loc("사전에서 보기")) { model.compare(note.words) }.stop("again", stop) { model.compare(note.words) }
+                Button(note.words.count > 1 ? loc("다시 비교하기") : loc("사전에서 보기")) { model.compare(note.words, origins: note.languages) }.stop("again", stop) { model.compare(note.words, origins: note.languages) }
                 Spacer()
                 if note.trashedAt == nil { Button(loc("휴지통으로 옮기기…")) { asking = true }.stop("trash", stop) { asking = true } } else { Button(loc("단어장으로 되돌리기")) { move(false) }.stop("trash", stop) { move(false) } }
             }
@@ -362,9 +362,14 @@ struct SettingsView: View {
         var ids = hotKeys.current == nil ? ["hotkey"] : ["hotkey", "hotkeyClear"]
         ids += ["cloud", "keyboard", "language"]
         ids += model.dictionaries.map { "dict-" + $0.id }
+        ids += model.has(koID) ? choices.map { "also-" + $0.rawValue } : []
         ids += ["finder", "split"] + (share.isCloud ? [] : ["share"]) + ["login", "update", "autoCheck"]
         return ids + (autoCheck ? ["autoInstall"] : []) + ["license", "sparkle", "tabs"]
     }
+
+    /// 사전 앱에서 체크해 둔 사전으로 찾을 수 있는 언어
+    private var choices: [Foreign] { Foreign.allCases.filter { model.has($0.id) } }
+    private func set(_ l: Foreign, _ on: Bool) { if on { model.wanted.insert(l) } else { model.wanted.remove(l) } }
 
     /// 고르기 칸을 화살표로 바꾼다.
     private func step<T: Equatable>(_ all: [T], _ now: T, _ by: Int) -> T { all.firstIndex(of: now).map { all[min(max($0 + by, 0), all.count - 1)] } ?? all.first ?? now }
@@ -378,10 +383,22 @@ struct SettingsView: View {
                 DispatchQueue.main.async { withAnimation { if id == "hotkey" { scroll.scrollTo("top", anchor: .top) } else { scroll.scrollTo(id, anchor: .center) } } }
             }
             // 이미 그 자리에 있으면 초점이 바뀌지 않으므로, 메뉴에서 다시 골랐을 때 직접 옮긴다.
-            .onChange(of: model.focusRequest) { if model.settingsStart == "license" { DispatchQueue.main.async { withAnimation { scroll.scrollTo("license", anchor: .center) } } } }
+            .onChange(of: model.focusRequest) { showAbout(scroll) }.onAppear { showAbout(scroll) }
             .onChange(of: reading) { _, id in if let id { DispatchQueue.main.async { withAnimation { scroll.scrollTo(id, anchor: .top) } } } }
         }
             .onReceive(model.tabKey) { stop.wrappedValue = KeyStops.next(order, from: stop.wrappedValue, by: $0) }
+    }
+
+    /// 메뉴의 정보로 열었을 때. 화면 밖의 항목은 가까이 가야 만들어지므로, 초점이 놓일 때까지 잠깐씩 다시 옮긴다.
+    private func showAbout(_ scroll: ScrollViewProxy, tries: Int = 20) {
+        guard model.settingsStart == "license" else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + (tries == 20 ? 0 : 0.05)) {
+            guard model.settingsStart == "license", model.tab == .settings else { return }
+            withAnimation { scroll.scrollTo("license", anchor: .center) }
+            if stop.wrappedValue == "license" || tries == 0 { return }
+            stop.wrappedValue = "license"
+            showAbout(scroll, tries: tries - 1)
+        }
     }
 
     private var form: some View {
@@ -390,7 +407,7 @@ struct SettingsView: View {
                 Section(loc("시작하기")) {
                     Label(loc("언어와 키보드를 이 Mac의 설정에 맞췄습니다."), systemImage: "checkmark.circle.fill").id("top")
                     if model.selection.ids.isEmpty {
-                        Label(loc("내려받은 사전이 없습니다. 사전 앱의 설정에서 영어 사전을 켜면 내려받는 대로 여기에 나타납니다."), systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                        Label(loc("쓸 수 있는 사전이 없습니다. 사전 앱의 설정에서 영어 사전을 체크하면 내려받는 대로 여기에 나타납니다."), systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
                     } else { Label(loc("이 Mac에 있는 사전 %d개를 켰습니다.", model.selection.ids.count), systemImage: "checkmark.circle.fill") }
                     if share.isCloud { Label(loc("iCloud 동기화를 켰습니다. 원하지 않으면 아래에서 끄세요."), systemImage: "checkmark.circle.fill") }
                     if model.hasImported { Label(loc("다른 Mac에서 쓰던 설정을 가져왔습니다."), systemImage: "checkmark.circle.fill") }
@@ -421,14 +438,27 @@ struct SettingsView: View {
                     .stop("language", stop, move: { model.language = step(Language.allCases, model.language, $0) }) {}
                 Text(loc("AI 설명도 이 언어로 씁니다. 사전 뜻은 사전에 적힌 그대로 보입니다.")).font(.caption).foregroundStyle(.secondary)
             }
-            Section(loc("사용할 사전 (이 Mac에 내려받은 사전)")) {
+            Section(loc("사용할 사전 (사전 앱에서 체크한 사전)")) {
                 ForEach(model.dictionaries, id: \.id) { d in
                     Toggle(d.name, isOn: Binding { model.selection.ids.contains(d.id) } set: { model.setDictionary(d.id, on: $0) })
                         .stop("dict-" + d.id, stop) { model.setDictionary(d.id, on: !model.selection.ids.contains(d.id)) }
                 }
-                Text(loc("다른 사전은 사전 앱의 설정에서 내려받으면 여기에 나타납니다.")).font(.caption).foregroundStyle(.secondary)
+                Text(loc("사전 앱의 설정에서 체크한 사전이 같은 순서로 나타납니다. 거기에서 체크를 끄면 여기에서도 사라집니다.")).font(.caption).foregroundStyle(.secondary)
             }
-            Section(loc("영어단어장")) {
+            if model.has(koID) {
+                Section(loc("한국어로 찾을 때 함께 볼 언어")) {
+                    ForEach(choices, id: \.self) { l in
+                        Toggle(l.name, isOn: Binding { model.wanted.contains(l) } set: { set(l, $0) }).disabled(!model.canFind(l))
+                            .stop("also-" + l.rawValue, stop) { if model.canFind(l) { set(l, !model.wanted.contains(l)) } }
+                    }
+                    if !choices.isEmpty {
+                        Text(choices.allSatisfy(model.canFind) ? loc("macOS에는 한국어와 이 언어들을 바로 잇는 사전이 없어 영어를 거쳐 찾습니다. 뜻이 어긋날 수 있으니 그 언어 사전의 풀이를 함께 확인하세요.") : loc("위에서 뉴에이스 영한사전과 그 언어의 사전을 모두 켜야 쓸 수 있습니다.")).font(.caption).foregroundStyle(.secondary)
+                    }
+                    let others = Foreign.allCases.filter { !choices.contains($0) }.map(\.name)
+                    if !others.isEmpty { Text(loc("사전 앱에서 영어와 짝을 이룬 사전을 체크하면 더 고를 수 있습니다: %@", others.joined(separator: ", "))).font(.caption).foregroundStyle(.secondary) }
+                }
+            }
+            Section(loc("단어장")) {
                 LabeledContent(loc("단어장 파일")) {
                     Text(shortPath(share.shownFile.deletingLastPathComponent())).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle).frame(maxWidth: 320, alignment: .trailing)
                     Button(loc("Finder에서 보기"), action: showFile).stop("finder", stop, action: showFile)

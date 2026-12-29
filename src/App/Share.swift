@@ -5,6 +5,8 @@ import IOKit
 /// 키보드, 창 자리, 로그인할 때 열기처럼 Mac마다 다른 것은 넣지 않는다.
 struct SharedSettings: Codable, Equatable {
     var language: String, hotKey: HotKey?, splitLanguages: Bool, dictionaries: [String]
+    var koreanToJapanese: Bool? = nil   // 이전 버전이 쓴 파일에는 없다.
+    var alsoLanguages: [String]? = nil
 }
 
 /// 다른 Mac과 단어장 공유. 기본은 iCloud Drive이고, Dropbox처럼 동기화되는 다른 폴더도 쓸 수 있다.

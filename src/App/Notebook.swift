@@ -6,8 +6,10 @@ struct Note: Codable, Identifiable, Equatable {
     var meaning = "", example = "", memo = ""
     var createdAt = Note.stamp(), updatedAt = Note.stamp()
     var savedCount = 1          // 같은 단어를 다시 저장한 횟수. 자주 잊는 단어를 알 수 있다.
+    var origins: [String: String]? = nil   // 철자만으로는 영어와 구별되지 않는 단어(소문자)의 언어: ["pain": "fr"]
     var trashedAt: Date? = nil  // 지운 단어도 파일에는 남겨 되돌릴 수 있게 한다.
 
+    var languages: [String: Foreign] { (origins ?? [:]).compactMapValues(Foreign.init) }
     var title: String { words.joined(separator: " ↔ ") }
 
     /// 파일에는 초까지만 적힌다. 고칠 때마다 1초 이상 뒤가 되게 해, 다른 Mac과 합칠 때 순서가 뒤바뀌지 않게 한다.
@@ -20,25 +22,31 @@ struct Note: Codable, Identifiable, Equatable {
     }
 }
 
-/// 단어의 언어. 글자를 보고 정하므로 파일에 따로 적지 않는다. 비교처럼 단어가 여럿이면 첫 단어를 따른다.
+/// 단어의 언어. 글자를 보고 정하고, 프랑스어처럼 글자가 영어와 같으면 저장할 때 적어 둔 언어를 쓴다. 비교처럼 단어가 여럿이면 첫 단어를 따른다.
 enum WordLanguage: CaseIterable {
-    case english, korean, japanese, chinese, other
+    case english, korean, japanese, chinese, french, other
 
     init(_ word: String) {
         func has(_ p: String) -> Bool { word.range(of: p, options: .regularExpression) != nil }
         self = has(#"\p{Hangul}"#) ? .korean : has(#"[\p{Hiragana}\p{Katakana}]"#) ? .japanese : has(#"\p{Han}"#) ? .chinese : has(#"\p{Latin}"#) ? .english : .other
     }
+    init(_ note: Note) {
+        let word = note.words.first ?? ""
+        self = note.languages[word.lowercased()] == .fr ? .french : WordLanguage(word)
+    }
     var name: String {
-        switch self { case .english: loc("영어"); case .korean: loc("한국어"); case .japanese: loc("일본어"); case .chinese: loc("중국어"); case .other: loc("기타") }
+        switch self { case .french: Foreign.fr.name; case .english: loc("영어"); case .korean: loc("한국어"); case .japanese: loc("일본어"); case .chinese: loc("중국어"); case .other: loc("기타") }
     }
     /// 단어가 있는 언어만, 정해진 순서로
     static func groups(_ notes: [Note]) -> [(language: WordLanguage, notes: [Note])] {
-        let by = Dictionary(grouping: notes) { WordLanguage($0.words.first ?? "") }
+        let by = Dictionary(grouping: notes) { WordLanguage($0) }
         return allCases.compactMap { l in by[l].map { (l, $0) } }
     }
 }
 
-/// 영어단어장. 읽을 수 있는 JSON 파일 하나에 저장하고, 하루에 한 번 이전 상태를 Backups에 남긴다.
+extension Foreign { var name: String { switch self { case .ja: loc("일본어"); case .fr: loc("프랑스어") } } }
+
+/// 단어장. 읽을 수 있는 JSON 파일 하나에 저장하고, 하루에 한 번 이전 상태를 Backups에 남긴다.
 @MainActor final class Notebook: ObservableObject {
     @Published private(set) var notes: [Note] = []
     @Published private(set) var problem: String?
@@ -62,7 +70,7 @@ enum WordLanguage: CaseIterable {
     func contains(_ words: [String]) -> Bool { active.contains { Self.same($0.words, words) } }
 
     /// 이미 있는 단어이면 맨 위로 올리고, 비어 있는 칸만 채운다. 써 둔 메모는 바꾸지 않는다.
-    @discardableResult func add(words: [String], meaning: String, example: String = "", memo: String = "") -> UUID? {
+    @discardableResult func add(words: [String], meaning: String, example: String = "", memo: String = "", origins: [String: Foreign] = [:]) -> UUID? {
         guard problem == nil, !words.isEmpty else { return nil }
         var note = Note(words: words, meaning: meaning, example: example, memo: memo)
         if let i = notes.firstIndex(where: { Self.same($0.words, words) }) {
@@ -73,6 +81,7 @@ enum WordLanguage: CaseIterable {
             if note.example.isEmpty { note.example = example }
             if note.memo.isEmpty { note.memo = memo }
         }
+        if !origins.isEmpty { note.origins = origins.mapValues(\.rawValue) }
         notes.insert(note, at: 0)
         save()
         return note.id

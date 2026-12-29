@@ -1,15 +1,21 @@
 import Foundation
 
-/// 우리말에 대응하는 영어 단어 하나. confirmed는 영한사전에서 거꾸로 찾아도 같은 우리말이 나온다는 뜻이다.
-struct Translation { let candidate: Candidate, korean: String, definition: Sense?, confirmed: Bool, exact: Bool }
+/// 우리말에 대응하는 영어 단어 하나. confirmed는 영한사전에서 거꾸로 찾아도 같은 우리말이 나온다는 뜻이다. language는 영어가 아닌 후보의 언어.
+struct Translation { let candidate: Candidate, korean: String, definition: Sense?, confirmed: Bool, exact: Bool; var language: Foreign? = nil }
 
 /// 영어 후보 단어 목록. 영한사전에서 거꾸로 찾아도 같은 우리말이 나오는 단어를 앞에 두고,
 /// 소리만 같은 말(배: 복부·선박·과일)이 여럿이면 번갈아 놓아 첫 화면에 고루 보이게 한다.
 func translations(of query: String, in dicts: Dictionaries, english: String?) -> [Translation] {
     let entries = dicts.entries(koID, query)
     let same = entries.filter { key($0.title) == key(query) }
-    var list: [(home: Int, c: Candidate)] = []
-    for (home, e) in (same.isEmpty ? entries : same).enumerated() {
+    var list: [(home: Int, c: Candidate)] = [], homes = same.isEmpty ? entries : same, names = [Substring(query)]
+    // 창문 ☞ 창, 항상 ＝ 늘: 풀이가 없으면 가리키는 항목의 것을 쓴다.
+    if homes.allSatisfy(\.candidates.isEmpty) {
+        let links = homes.compactMap(\.reference)
+        homes = links.flatMap { l in let to = dicts.entries(koID, l.title), exact = to.filter { $0.id == l.id }; return exact.isEmpty ? Array(to.prefix(1)) : exact }
+        names += links.map { Substring($0.title) }
+    }
+    for (home, e) in homes.enumerated() {
         for c in e.candidates {
             if let i = list.firstIndex(where: { $0.c.word.lowercased() == c.word.lowercased() }) {
                 if !c.label.isEmpty, !list[i].c.label.contains(c.label) { list[i].c.label += " " + c.label }
@@ -30,7 +36,7 @@ func translations(of query: String, in dicts: Dictionaries, english: String?) ->
         let c = list[i].c
         let back = dicts.entries(koID, c.word, findPhrase: false).flatMap(\.senses).map { plain($0.meaning) }.filter { !$0.isEmpty }
         func tokens(_ s: String) -> [Substring] { s.split { !$0.isLetter } }
-        let exact = back.first { tokens($0).contains(Substring(query)) }
+        let exact = back.first { !names.filter(tokens($0).contains).isEmpty }
         let match = exact ?? back.first { tokens($0).contains(where: inflects) }
         let ko = match ?? back.first ?? ""
         // 명사로 쓰인 대역어에는 명사 뜻을, 용언에는 동사·형용사 뜻을 붙인다.

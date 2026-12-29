@@ -133,7 +133,7 @@ func check(_ ok: Bool, _ name: String) { print(ok ? "통과" : "실패", name); 
     wait { await shareC.setCloud(true) }; check(!shareC.isCloud && !shareC.problem.isEmpty && !fm.fileExists(atPath: home.path), "iCloud Drive가 꺼져 있으면 켜지지 않고 까닭을 알림")
     check(shareC.shownFile == c.file, "맞추지 않을 때 Finder는 이 Mac의 단어장")
     isOn = true; let key = HotKey(keyCode: 2, modifiers: 6144); shareC.settings = { SharedSettings(language: "en", hotKey: key, splitLanguages: true, dictionaries: ["x"]) }
-    wait { await shareC.setCloud(true); await shareC.sync() }; let names = try fm.contentsOfDirectory(atPath: home.path).sorted()
+    wait { await shareC.setCloud(true); await shareC.sync() }; let names = try fm.contentsOfDirectory(atPath: home.path).filter { $0.hasSuffix(".json") }.sorted()   // 바꿔 쓰는 순간의 임시 파일은 세지 않는다.
     check(shareC.isCloud && shareC.problem.isEmpty && names.count == 2 && names[0].hasPrefix("macDIC-settings-") && names[1].hasPrefix("macDIC-words-"), "켜면 macDIC 폴더를 만들고 단어장과 설정을 저장")
     check(shareC.shownFile.path == home.appendingPathComponent(names[1]).path && (try? Notebook.decode(Data(contentsOf: shareC.shownFile)))?.map(\.words) == [["cloudy"]], "맞출 때 Finder는 iCloud의 단어장")
     let (e, shareE, _) = try mac("E"); var got: SharedSettings?
@@ -172,17 +172,84 @@ func check(_ ok: Bool, _ name: String) { print(ok ? "통과" : "실패", name); 
             let info = NSMutableDictionary(contentsOf: plist)!; info["CFBundleIdentifier"] = id; info.write(to: plist, atomically: true)
             return to
         }
+        // 사전 앱에서 체크를 끈 사전은 파일이 남아 있어도 없는 것으로 본다.
+        let sample = dicts.headwords(real.key, prefix: "a", max: 1).first ?? "a", others = dicts.files.keys.filter { $0 != real.key }.sorted()
+        dicts.setActive([others.last, real.key, others.first, "없는.사전"].compactMap { $0 })
+        check(dicts.available == [others.last, real.key, others.first].compactMap { $0 } && !dicts.entries(real.key, sample).isEmpty, "사전 앱에서 정한 순서대로, 파일이 있는 것만")
+        dicts.setActive(others)
+        check(!dicts.available.contains(real.key) && dicts.files[real.key] != nil && dicts.entries(real.key, sample).isEmpty && dicts.headwords(real.key, prefix: "a", max: 1).isEmpty, "체크를 끈 사전은 목록과 검색에서 모두 빠짐")
+        var both = Selection(folder: dir.appendingPathComponent("both")); try both.choose(Set(dicts.files.keys))
+        check(!both.usable(in: dicts).contains(real.key) && both.ids.contains(real.key), "체크를 꺼도 macDIC에서 고른 것은 기억함")
+        let sent = try JSONDecoder().decode(Dictionaries.Status.self, from: JSONEncoder().encode(dicts.status)); check(sent.active == others && sent.files == dicts.files, "사전 상태를 새 프로세스에서 받아 옴")
+        dicts.setActive([]); check(dicts.available.isEmpty, "모두 끄면 하나도 보이지 않음")
+        dicts.setActive(nil); check(Set(dicts.available) == Set(dicts.files.keys), "체크한 목록을 알 수 없으면 내려받은 사전을 모두 씀")
+
         // macOS 목록에 이름만 있고 아직 받지 않은 사전이 있으면 그것으로 시험한다.
         let id = dicts.notDownloaded.first ?? "test.added.later", first = try copy("First", id)
-        let word = dicts.headwords(real.key, prefix: "a", max: 1).first ?? "a", before = dicts.downloaded
-        check(!dicts.add(["wrong.id": first.path, "none": "/없는 파일"]) && dicts.downloaded == before, "이름표가 다르거나 없는 사전은 넣지 않음")
-        check(dicts.add([id: first.path]) && dicts.downloaded.contains(id) && !dicts.add([id: first.path]) && !dicts.add(dicts.files), "켜 둔 동안 내려받은 사전이 목록에 나타남")
+        let word = dicts.headwords(real.key, prefix: "a", max: 1).first ?? "a", before = dicts.available
+        check(!dicts.add(["wrong.id": first.path, "none": "/없는 파일"]) && dicts.available == before, "이름표가 다르거나 없는 사전은 넣지 않음")
+        check(dicts.add([id: first.path]) && dicts.available.contains(id) && !dicts.add([id: first.path]) && !dicts.add(dicts.files), "켜 둔 동안 내려받은 사전이 목록에 나타남")
         let found = dicts.entries(id, word)
         check(!found.isEmpty && found.map(\.title) == dicts.entries(real.key, word).map(\.title), "새로 나타난 사전에서 단어 찾기")
         try FileManager.default.moveItem(at: first, to: dir.appendingPathComponent("Removed"))
-        check(dicts.downloaded == before && dicts.entries(id, word).isEmpty, "지운 사전은 목록에서 빠짐")
+        check(dicts.available == before && dicts.entries(id, word).isEmpty, "지운 사전은 목록에서 빠짐")
         check(dicts.add([id: try copy("Second", id).path]) && !dicts.entries(id, word).isEmpty, "다른 자리에 다시 내려받은 사전도 찾음")
     }
+
+    // 한국어 → 영어 → 일본어. 일본어 사전을 내려받은 Mac에서만 시험한다.
+    if let d = Dictionaries(), d.isAvailable(koID), d.isAvailable(jaID) {
+        func ja(_ w: String) -> [String] { foreignWords(.ja, of: w, from: translations(of: w, in: d, english: nil), in: d).map(\.word) }
+        check(ja("약속").first == "約束" && ja("사과").contains("林檎") && ja("거짓말").first == "嘘" && ja("먹다").contains("食べる"), "영어를 거쳐 알맞은 일본어 찾기 \(ja("약속")) \(ja("사과"))")
+        check(ja("다리").contains("足") && ja("다리").contains("橋") && ja("눈").contains("目") && ja("눈").contains("雪"), "소리만 같은 말도 고루 나옴 \(ja("다리"))")
+        check(Search(dicts: d, sources: [koID, jaID]).foreign("약속", [.ja]) { $0 }.first?.title == "約束 (やくそく)" && Search(dicts: d, sources: [koID]).foreign("약속", [.ja]) { $0 }.isEmpty, "일본어 사전을 끄면 나오지 않음")
+        let rows = Search(dicts: d, sources: [koID, jaID]).rows("約束")
+        check(rows.first?.source == jaID && rows.first?.word == "約束" && inOrder([koID, jaID], for: "promise") == [koID, jaID], "한자로 찾으면 일본어 사전을 먼저 봄")
+    }
+    // 풀이 없이 다른 항목으로 넘기는 말(창문 ☞ 창)과 용언이 아닌 「-다」(바다)
+    if let d = Dictionaries(), d.isAvailable(koID) {
+        func en(_ w: String) -> String { translations(of: w, in: d, english: nil).first?.candidate.word ?? "" }
+        check(["창문", "과일", "항상"].map(en) == ["window", "fruit", "always"] && !translations(of: "신발", in: d, english: nil).isEmpty, "다른 항목을 보라는 말은 그 항목의 영어를 씀")
+        let fr = Foreign.fr
+        d.setActive(nil)   // 사전 앱에서 체크하지 않았어도 파일이 있으면 시험한다.
+        if d.isAvailable(fr.id) {
+            func words(_ w: String) -> [String] { foreignWords(fr, of: w, from: translations(of: w, in: d, english: nil), in: d).map(\.word) }
+            check(["약속", "거짓말", "먹다", "물", "바다", "창문", "신발", "형제"].map { words($0).first ?? "" } == ["promesse", "mensonge", "manger", "eau", "mer", "fenêtre", "chaussure", "frère"], "영어를 거쳐 알맞은 프랑스어 찾기")
+            check(words("다리").contains("jambe") && words("다리").contains("pont") && words("결혼하다").contains("se marier"), "소리만 같은 말과 대명동사")
+            let s = Search(dicts: d, sources: [koID, "com.apple.dictionary.NOAD", fr.id]), both = Search(dicts: d, sources: [koID, jaID, fr.id]).foreign("약속", [.ja, .fr]) { $0 }
+            check(s.foreign("빵", [.fr]) { $0 }.first.map { $0.title == "pain (n.m.)" && $0.language == .fr } == true, "명사의 성을 함께 보여 줌")
+            check(both.filter { $0.language == .ja }.count <= 3 && both.last?.language == .fr && both.first?.language == .ja, "두 언어면 세 개씩")
+            let picked = s.rows("pain", back: ("빵", ["pain"]), in: .fr), typed = s.rows("pain")
+            check(picked.first?.title.contains("bread") == true && picked.allSatisfy { $0.kind == .back || $0.source == fr.id } && picked.last?.kind == .back && typed.first?.source == koID && typed.contains { $0.source == "com.apple.dictionary.NOAD" }, "목록에서 고른 pain은 빵, 직접 입력한 pain은 영어 단어")
+            check(!s.rows("se marier", in: .fr).isEmpty, "대명동사로도 찾음")
+        }
+    }
+    let frenchBook = Notebook(folder: dir.appendingPathComponent("french")); frenchBook.add(words: ["pain"], meaning: "빵", origins: ["pain": .fr]); frenchBook.add(words: ["bread"], meaning: "빵")
+    let reopened = Notebook(folder: dir.appendingPathComponent("french")).active
+    check(WordLanguage.groups(reopened).map(\.language) == [.english, .french] && reopened.last?.languages["pain"] == Foreign.fr, "프랑스어 단어는 다시 열어도 프랑스어로 묶임")
+    let older = try JSONDecoder().decode(SharedSettings.self, from: Data(#"{"language":"ko","splitLanguages":true,"dictionaries":[]}"#.utf8))
+    check(older.koreanToJapanese == nil && older.alsoLanguages == nil && older.splitLanguages, "이전 버전이 저장한 설정도 읽음")
+
+    // 검색창에서 키보드 바꾸기: 켜 둔 순서대로 돌고, 닫으면 처음 키보드로 돌아온다.
+    let three = [(id: "en", name: "ABC"), (id: "ko", name: "2-Set"), (id: "ja", name: "Hiragana")]
+    let own = UserDefaults(suiteName: "macdic-test-\(UUID())")!
+    var using = "ko", list = three
+    let switching = ForcedKeyboard(defaults: own, findEnglish: { "en" }, current: { using }, select: { using = $0 }, available: { list })
+    switching.begin(); var seen = [using]
+    for _ in 0..<3 { switching.next(); seen.append(using) }
+    check(seen == ["en", "ko", "ja", "en"] && switching.active == "en" && switching.canSwitch, "검색창에서 키보드 차례로 바꾸기 \(seen)")
+    switching.next(); switching.next(); switching.end(); check(using == "ko", "닫으면 처음 키보드로 돌아옴")
+    switching.id = ForcedKeyboard.none; switching.begin(); switching.next(); check(using == "ja", "바꾸지 않음을 골라도 단추로는 바꿀 수 있음")
+    switching.end(); check(using == "ko", "단추로 바꾼 키보드도 닫으면 되돌림")
+    list = [three[1]]; switching.next(); check(using == "ko" && !switching.canSwitch, "키보드가 하나이면 바꾸지 않음")
+    list = three + [(id: "fr", name: "French")]; switching.refresh(); switching.next(); switching.next()
+    check(using == "fr" && switching.canSwitch && switching.choices.map(\.id) == ["none", "en", "ko", "ja", "fr"], "켜진 동안 더한 키보드도 단추와 설정 목록에 나옴")
+    list = [three[0], three[1]]; using = "en"; switching.refresh(); switching.next()
+    check(using == "ko" && switching.choices.count == 3 && switching.active == "ko", "지운 키보드는 빠지고 남은 것만 돎")
+
+    // 일본어: 악센트 번호는 발음이 아니고, 가나로만 쓴 말은 소리가 같은 여러 단어를 뜻할 수 있다.
+    func sound(_ ph: String) -> String? { Entry(html: "<html><body><entry class=\"entry\" title=\"x\"><span class=\"ph\">\(ph)</span></entry></body></html>")?.pron }
+    check(sound("0") == "" && sound("hʌ́mbl") == "hʌ́mbl", "악센트 번호는 발음으로 보이지 않음")
+    check(isKana("ほんと") && isKana("コーヒー") && !isKana("本当") && !isKana("정말") && !isKana("really"), "가나로만 쓴 말 구별")
 
     // 번역: 코드에 쓴 글과 번역 파일이 정확히 맞아야 한다.
     let code = try FileManager.default.contentsOfDirectory(atPath: "src/App").filter { $0.hasSuffix(".swift") }.map { try String(contentsOfFile: "src/App/" + $0, encoding: .utf8) }.joined(separator: "\n")
@@ -198,7 +265,7 @@ func check(_ ok: Bool, _ name: String) { print(ok ? "통과" : "실패", name); 
     check(table.allSatisfy { marks($0) == marks($1) && $1.range(of: "[가-힣]", options: .regularExpression) == nil }, "번역의 %@ 자리와 언어")
     // 번역 함수를 거치지 않은 한글이 화면에 나오지 않게 한다. (AI에 보내는 글과 언어 이름은 예외)
     let bare = code.split(separator: "\n").filter { !$0.contains(/^\s*\/\//) }.map { $0.replacing(/loc\("(?:[^"\\]|\\.)*"/, with: "").replacing(/\s\/\/ .*$/, with: "") }
-        .filter { $0.contains(/"[^"]*[가-힣][^"]*"/) && !$0.contains("isSensitive") && !$0.contains("예: ") && !$0.contains("case .ko:") && !$0.contains("@Guide(") && !$0.contains("(\"한\", .blue)") }
+        .filter { $0.contains(/"[^"]*[가-힣][^"]*"/) && !$0.contains("isSensitive") && !$0.contains("예: ") && !$0.contains("case .ko:") && !$0.contains("@Guide(") && !$0.contains("(\"한\", .blue)") && !$0.contains("\"ko\": \"한\"") }
     check(bare.isEmpty, "번역 없이 쓴 한글 없음 \(bare)")
 }
 

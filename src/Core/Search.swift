@@ -10,6 +10,7 @@ struct Row: Identifiable {
     var saving: (meaning: String, example: String)? = nil
     var compare: [String] = []
     var more: [String] = []           // 펼쳤을 때 보여 줄 예문, 어법, 사전 이름
+    var language: Foreign? = nil      // 영어가 아닌 언어의 목록에서 나온 말
 }
 
 /// 어떤 결과를 어떤 순서로 보여 줄지 정한다.
@@ -18,8 +19,11 @@ struct Search {
     let dicts: Dictionaries, sources: [String]
     private var english: String? { englishIDs.first(where: sources.contains) }
 
-    /// 철자 추천을 뺀 모든 결과. back은 방금 본 한→영 목록이다.
-    func rows(_ query: String, back: (query: String, words: [String])? = nil) -> [Row] {
+    /// 철자 추천을 뺀 모든 결과. back은 방금 본 한→영 목록, language는 그 목록에서 고른 말의 언어이다.
+    func rows(_ query: String, back: (query: String, words: [String])? = nil, in language: Foreign? = nil) -> [Row] {
+        if let language, language.isLatin, case let found = sources.filter(language.dictionaries.contains).flatMap({ senses($0, query, in: language) }), !found.isEmpty {
+            return found.prefix(Self.page - 1) + (back.map { [Row(kind: .back, word: $0.query)] } ?? [])
+        }
         let compared = wordsToCompare(query)
         if compared.count > 1, case let found = comparison(compared), !found.isEmpty { return found }
         if isHangul(query), sources.contains(koID), case let found = korean(query), !found.isEmpty {
@@ -28,14 +32,14 @@ struct Search {
         return lookup(query, back)
     }
 
-    func senses(_ id: String, _ query: String, label: Bool = false) -> [Row] {
-        dicts.entries(id, query).flatMap { e in
+    func senses(_ id: String, _ query: String, label: Bool = false, in language: Foreign? = nil) -> [Row] {
+        dicts.entries(id, query, in: language).flatMap { e in
             e.senses.map { s in
                 let head = e.title + (e.pron.isEmpty ? "" : " |\(e.pron)|")
                 let title = (label ? "\(query)  —  " : "") + (s.pos.isEmpty ? "" : "[\(s.pos)] ") + s.meaning
                 return Row(kind: .sense, word: e.title, source: id, title: title, detail: head + (s.example.isEmpty ? "" : "   \(s.example)"),
                            copy: s.meaning, saving: (title, s.example), compare: [e.title],
-                           more: (s.examples.isEmpty ? [s.example] : Array(s.examples.prefix(6))) + [s.note, dicts.name(id)])
+                           more: (s.examples.isEmpty ? [s.example] : Array(s.examples.prefix(6))) + [s.note, dicts.name(id)], language: language)
             }
         }
     }
@@ -60,9 +64,23 @@ struct Search {
         }
     }
 
+    /// 우리말에 맞는 다른 언어의 후보. 영어 목록보다 오래 걸리므로 따로 찾아 뒤에 더한다.
+    func foreign(_ query: String, _ languages: [Foreign], note: (String) -> String) -> [Row] {
+        guard isHangul(query), wordsToCompare(query).count == 1, sources.contains(koID), case let languages = languages.filter({ sources.contains($0.id) }), !languages.isEmpty else { return [] }
+        let english = translations(of: query, in: dicts, english: nil)
+        return languages.flatMap { l in
+            let found = foreignWords(l, of: query, from: english, in: dicts, max: languages.count > 1 ? 3 : 6), words = found.map(\.word)
+            return found.map { f in
+                let through = f.through.prefix(4).joined(separator: ", ")
+                return Row(kind: .korean, word: f.word, source: l.id, title: f.word + (f.reading.isEmpty ? "" : " (\(f.reading))"), detail: note(through), copy: f.word,
+                           saving: ([f.reading, "\(query) (\(through))"].filter { !$0.isEmpty }.joined(separator: "\n"), ""), compare: [f.word] + words.filter { $0 != f.word }.prefix(2), language: l)
+            }
+        }
+    }
+
     private func lookup(_ query: String, _ back: (query: String, words: [String])?) -> [Row] {
         // 결과가 있는 사전마다 한 줄씩 먼저 주고, 첫 화면의 남은 줄은 비중에 따라 나눈다.
-        let found = sources.map { senses($0, query) }
+        let sources = inOrder(sources, for: query), found = sources.map { senses($0, query) }
         var take = found.map { min($0.count, 1) }
         while take.reduce(0, +) < Self.page {
             let open = found.indices.filter { take[$0] < found[$0].count }

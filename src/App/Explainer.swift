@@ -26,6 +26,16 @@ enum Explainer {
             #if canImport(FoundationModels) && arch(arm64)
             guard #available(macOS 26, *) else { return }
             let ask = data(cards, examples) + "\n\nExplain how these words differ: \(names(cards))"
+            if !isEnglish(cards) {
+                let labels = labels(cards)
+                let schema = try object("Usages", labels.map { ($0, .init(type: String.self)) })
+                for try await part in LanguageModelSession(instructions: mixedInstructions).streamResponse(to: ask, schema: schema, options: options) {
+                    let text = labels.compactMap { l in (try? part.content.value(String.self, forProperty: l)).map { "\(l): \($0)" } }.joined(separator: "\n")
+                    if isLooping(text) { throw Looping() }
+                    out(text)
+                }
+                return
+            }
             func write<T: Generable>(_ type: T.Type, _ words: (T.PartiallyGenerated) -> [(word: String?, usage: String?)]) async throws {
                 for try await part in LanguageModelSession(instructions: instructions).streamResponse(to: ask, generating: type, options: options) {
                     let text = words(part.content).compactMap { w in w.word.map { "\($0): \(w.usage ?? "")" } }.joined(separator: "\n")
@@ -45,6 +55,15 @@ enum Explainer {
             #if canImport(FoundationModels) && arch(arm64)
             guard #available(macOS 26, *) else { return }
             let ask = data(cards, examples) + "\n\nChoose from: \(names(cards))\nLearner's sentence or situation: \"\(sentence.prefix(300))\""
+            if !isEnglish(cards) {
+                let schema = try object("Choice", [("best", .init(name: "Best", anyOf: labels(cards))), ("reason", .init(type: String.self))])
+                for try await part in LanguageModelSession(instructions: mixedInstructions).streamResponse(to: ask, schema: schema, options: options) {
+                    let reason = (try? part.content.value(String.self, forProperty: "reason")) ?? ""
+                    if isLooping(reason) { throw Looping() }
+                    if let best = try? part.content.value(String.self, forProperty: "best"), labels(cards).contains(best) { out("👉 \(best): \(reason)") }
+                }
+                return
+            }
             func write<T: Generable>(_ type: T.Type, _ choice: (T.PartiallyGenerated) -> (best: String?, reason: String?)) async throws {
                 for try await part in LanguageModelSession(instructions: instructions).streamResponse(to: ask, generating: type, options: options) {
                     let c = choice(part.content)
@@ -59,6 +78,10 @@ enum Explainer {
 
     #if canImport(FoundationModels) && arch(arm64)
     @available(macOS 26, *) private static var options: GenerationOptions { GenerationOptions(sampling: .greedy, maximumResponseTokens: 600) }
+    /// 비교 중인 단어만 답할 수 있게 실행할 때 만드는 답의 틀
+    @available(macOS 26, *) private static func object(_ name: String, _ parts: [(String, DynamicGenerationSchema)]) throws -> GenerationSchema {
+        try GenerationSchema(root: DynamicGenerationSchema(name: name, properties: parts.map { .init(name: $0.0, schema: $0.1) }), dependencies: [])
+    }
     #endif
 
     /// 작은 모델은 가끔 같은 말을 끝없이 되풀이한다. 끝부분이 몇 낱말만으로 채워지면 멈춘다.
@@ -88,12 +111,24 @@ enum Explainer {
         You MUST respond in \(korean ? "Korean, but keep the English words themselves in English" : "English"). Base every statement on the dictionary data.
         """
     }
-    private static func names(_ cards: [Card]) -> String { cards.map(\.title).joined(separator: ", ") }
+    /// 영어가 아닌 말이 섞인 비교. 영어 단어용 안내를 그대로 주면 입력한 단어 대신 영어 뜻을 설명한다.
+    private static var mixedInstructions: String {
+        let korean = Language.code == "ko"
+        return """
+        You are a multilingual dictionary editor helping a \(korean ? "Korean " : "")learner understand how similar words differ. The words may come from different languages. \
+        The person's locale is \(korean ? "ko_KR" : "en_US"). You MUST respond in \(korean ? "Korean" : "English"). Explain the listed words themselves, not their English translations. \
+        For each word, say in one or two sentences when it is used and what sets it apart from the others. Base every statement on the dictionary data.
+        """
+    }
+    static func isEnglish(_ cards: [Card]) -> Bool { cards.allSatisfy { $0.language == nil && $0.title.range(of: #"[^\p{Latin}\P{L}]"#, options: .regularExpression) == nil } }
+    /// 답에 쓸 단어 이름. 다른 말로 찾은 두 단어의 표제어가 같으면 입력한 말로 구별한다.
+    private static func labels(_ cards: [Card]) -> [String] { Set(cards.map(\.title)).count == cards.count ? cards.map(\.title) : cards.map(\.word) }
+    private static func names(_ cards: [Card]) -> String { (isEnglish(cards) ? cards.map(\.title) : labels(cards)).joined(separator: ", ") }
     private static func data(_ cards: [Card], _ examples: Bool) -> String {
         func isSensitive(_ t: String) -> Bool { t.range(of: "sex|성적|성교", options: [.regularExpression, .caseInsensitive]) != nil }
         var blocks: [String] = []
-        for c in cards {
-            var lines = ["### \(c.title)"]
+        for (c, name) in zip(cards, isEnglish(cards) ? cards.map(\.title) : labels(cards)) {
+            var lines = ["### \(name)" + (c.language == .fr ? " (French word)" : "")]
             for section in c.sections.filter({ !$0.isThesaurus }).prefix(2).reversed() {
                 for sense in section.senses.prefix(4) where examples || !isSensitive(sense.meaning) {
                     var line = "- " + String(plain(sense.meaning).prefix(150))

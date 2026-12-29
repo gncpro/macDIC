@@ -1,7 +1,7 @@
 /* 메뉴 */
 "빠른 검색" = "Quick Search";
 "찾기·비교" = "Look Up & Compare";
-"영어단어장" = "Word List";
+"단어장" = "Word List";
 "설정" = "Settings";
 "설정 열기…" = "Open Settings…";
 "단축키 정하기…" = "Set Shortcut…";
@@ -31,7 +31,7 @@
 "추천 단어" = "Suggestion";
 "낱말로 찾기" = "Look up each word";
 "혹시 이 단어인가요?" = "Did you mean this?";
-"‘%@’ 영어 단어 목록으로 돌아가기" = "Back to English words for ‘%@’";
+"‘%@’ 단어 목록으로 돌아가기" = "Back to words for ‘%@’";
 "유" = "Syn";
 "국" = "Ko";
 "사전" = "Dic";
@@ -64,7 +64,7 @@
 "Apple AI 모델을 준비하는 중입니다. 잠시 뒤 다시 시도하세요." = "The Apple AI model is getting ready. Try again in a moment.";
 "이 Mac에서는 Apple AI를 쓸 수 없습니다." = "Apple AI isn't available on this Mac.";
 
-/* 영어단어장 */
+/* 단어장 */
 "단어, 뜻, 메모에서 찾기" = "Search words, meanings, and notes";
 "%d회" = "×%d";
 "다시 저장한 횟수" = "Times saved";
@@ -88,7 +88,7 @@
 "찾는 단어가 없습니다" = "No matches";
 "CSV 내보내기" = "Export CSV";
 "단어를 고르면 뜻과 메모를 볼 수 있습니다" = "Select a word to see its meaning and notes";
-"영어단어장.csv" = "Word List.csv";
+"단어장.csv" = "Word List.csv";
 "단어,뜻,예문,메모,저장한 날짜" = "Word,Meaning,Example,Notes,Date Saved";
 "뜻" = "Meaning";
 "예문" = "Example";
@@ -129,7 +129,7 @@
 "바꾸지 않음" = "Don't switch";
 "시작하기" = "Get Started";
 "언어와 키보드를 이 Mac의 설정에 맞췄습니다." = "Language and keyboard are set to match this Mac.";
-"내려받은 사전이 없습니다. 사전 앱의 설정에서 영어 사전을 켜면 내려받는 대로 여기에 나타납니다." = "No dictionaries are downloaded. Turn on an English dictionary in the Dictionary app's settings, and it will appear here once it's downloaded.";
+"쓸 수 있는 사전이 없습니다. 사전 앱의 설정에서 영어 사전을 체크하면 내려받는 대로 여기에 나타납니다." = "No dictionaries are available. Select an English dictionary in the Dictionary app's settings, and it will appear here once it's downloaded.";
 "이 Mac에 있는 사전 %d개를 켰습니다." = "Dictionaries turned on from this Mac: %d";
 "검색창을 여는 단축키를 정하세요." = "Choose a shortcut to open Quick Search.";
 "검색창이 열릴 때 이 키보드로 바꿉니다. 검색창 안에서는 자유롭게 바꿀 수 있고, 닫으면 원래 키보드로 돌아갑니다." = "Quick Search switches to this keyboard when it opens. You can still switch while it is open, and your original keyboard returns when it closes.";
@@ -147,8 +147,8 @@
 "%@는 다른 앱이 쓰고 있습니다. 다른 키를 고르세요." = "%@ is in use by another app. Choose different keys.";
 "화면 언어" = "Display language";
 "AI 설명도 이 언어로 씁니다. 사전 뜻은 사전에 적힌 그대로 보입니다." = "AI explanations use this language too. Definitions appear as written in each dictionary.";
-"사용할 사전 (이 Mac에 내려받은 사전)" = "Dictionaries (downloaded on this Mac)";
-"다른 사전은 사전 앱의 설정에서 내려받으면 여기에 나타납니다." = "Download more in the Dictionary app's settings and they will appear here.";
+"사용할 사전 (사전 앱에서 체크한 사전)" = "Dictionaries (selected in the Dictionary app)";
+"사전 앱의 설정에서 체크한 사전이 같은 순서로 나타납니다. 거기에서 체크를 끄면 여기에서도 사라집니다." = "Dictionaries selected in the Dictionary app's settings appear here in the same order. Deselect one there and it disappears here too.";
 "앱" = "App";
 "로그인할 때 자동으로 열기" = "Open at login";
 "단어장 파일" = "Word list file";
@@ -176,3 +176,11 @@
 "접기" = "Hide";
 "↑↓ 넘기기" = "↑↓ Scroll";
 "무료 오픈소스입니다. MIT 라이선스에 따라 누구나 쓰고, 고치고, 다시 배포할 수 있습니다. 사전 내용의 권리는 각 출판사에 있으며, macDIC은 Apple이나 사전 출판사와 관계가 없습니다." = "Free and open source. Under the MIT License, anyone may use, modify and redistribute it. Dictionary content belongs to its publishers. macDIC is not affiliated with Apple or any dictionary publisher.";
+"키보드 바꾸기 (지금: %@)" = "Switch keyboard (now: %@)";
+"영어를 거쳐 찾음: %@" = "Found through English: %@";
+"비교할 단어를 고르세요 (4개까지)" = "Choose words to compare (up to 4)";
+"한국어로 찾을 때 함께 볼 언어" = "Also Show for Korean Words";
+"macOS에는 한국어와 이 언어들을 바로 잇는 사전이 없어 영어를 거쳐 찾습니다. 뜻이 어긋날 수 있으니 그 언어 사전의 풀이를 함께 확인하세요." = "macOS has no dictionary that links Korean directly to these languages, so macDIC goes through English. Meanings can drift, so check that language's dictionary entry too.";
+"위에서 뉴에이스 영한사전과 그 언어의 사전을 모두 켜야 쓸 수 있습니다." = "Turn on both the New Ace dictionary and that language's dictionary above to use this.";
+"사전 앱에서 영어와 짝을 이룬 사전을 체크하면 더 고를 수 있습니다: %@" = "To add more, select a dictionary paired with English in the Dictionary app: %@";
+"프랑스어" = "French";

@@ -4,6 +4,7 @@ import Combine
 struct Card: Identifiable {
     struct Section: Identifiable { let id: String, name: String, senses: [Sense]; var isThesaurus: Bool { thesaurusIDs.contains(id) } }
     let word: String, title: String, pron: String, sections: [Section]
+    var language: Foreign? = nil   // 철자만으로는 영어와 구별되지 않는 언어의 말
     var id: String { word }
 
     /// 단어장에 넣을 대표 뜻과 예문
@@ -30,28 +31,36 @@ final class Lookup: @unchecked Sendable {
         return await withCheckedContinuation { c in queue.async { c.resume(returning: body(dicts)) } }
     }
 
-    /// 앱을 켠 뒤에 내려받은 사전도 찾아 넣는다. 확인하는 동안에도 단어는 찾을 수 있다.
+    /// 앱을 켠 뒤에 사전 앱에서 내려받거나 체크를 바꾼 사전을 따라간다. 확인하는 동안에도 단어는 찾을 수 있다.
     func refresh() async {
         guard isAvailable else { return }
-        let found = await Task.detached(priority: .utility) { Dictionaries.filesNow() }.value
-        _ = await run { $0.add(found) }
+        guard let now = await Task.detached(priority: .utility, operation: { Dictionaries.statusNow() }).value else { return }
+        await run { _ = $0.add(now.files); $0.setActive(now.active) }
     }
 
-    func compare(_ input: [String], selection: Selection) async -> Comparison {
+    func compare(_ input: [String], selection: Selection, languages: [Foreign] = [], origins: [String: Foreign] = [:]) async -> Comparison {
         await run { d in
             var out = Comparison(), words = input
             let ids = selection.usable(in: d)
             // 우리말 하나를 넣으면 알맞은 영어 단어 셋을 골라 비교한다.
-            if words.count == 1, isHangul(words[0]), d.isDownloaded(koID) {
+            if words.count == 1, isHangul(words[0]), d.isAvailable(koID) {
                 out.candidates = translations(of: words[0], in: d, english: englishIDs.first(where: ids.contains))
                 let good = out.candidates.filter(\.confirmed)
                 if !out.candidates.isEmpty { words = (good.isEmpty ? out.candidates : good).prefix(3).map(\.candidate.word) }
+                // 철자가 영어 후보와 같은 말(table)은 단추로 구별할 수 없으므로 뺀다.
+                let english = out.candidates, spelled = Set(english.map { $0.candidate.word.lowercased() })
+                let more = languages.flatMap { l in
+                    foreignWords(l, of: input[0], from: english, in: d, max: languages.count > 1 ? 4 : 6).filter { !spelled.contains($0.word.lowercased()) }.map {
+                        Translation(candidate: Candidate(word: $0.word, label: "", hanja: "", examples: [], isNoun: false), korean: ([$0.reading] + $0.through.prefix(4)).filter { !$0.isEmpty }.joined(separator: ", "), definition: nil, confirmed: false, exact: false, language: l)
+                    }
+                }
+                out.candidates = english.prefix(20 - more.count) + more
             }
             for w in words {
-                if let c = Self.card(w, d, ids) { out.cards.append(c) } else { out.missing.append(w) }
+                if let c = Self.card(w, d, ids, origins[w.lowercased()]) { out.cards.append(c) } else { out.missing.append(w) }
             }
-            if let t = d.isDownloaded(thesaurusIDs[0]) ? thesaurusIDs[0] : nil {
-                let entries = words.flatMap { d.entries(t, $0) }
+            if let t = d.isAvailable(thesaurusIDs[0]) ? thesaurusIDs[0] : nil {
+                let entries = words.filter { origins[$0.lowercased()] == nil }.flatMap { d.entries(t, $0) }
                 out.toolkit = entries.first { !$0.toolkit.isEmpty }?.toolkit ?? []
                 for e in entries {
                     guard var r = e.rightWord else { continue }
@@ -64,21 +73,29 @@ final class Lookup: @unchecked Sendable {
         } ?? Comparison()
     }
 
-    private static func card(_ w: String, _ d: Dictionaries, _ ids: [String]) -> Card? {
-        var title = w, pron = ""
-        let sections = ids.compactMap { id -> Card.Section? in
-            let entries = d.entries(id, w), senses = entries.flatMap(\.senses)
+    private static func card(_ w: String, _ d: Dictionaries, _ ids: [String], _ language: Foreign?) -> Card? {
+        var title = w, pron = "", language = language
+        let sections = (language.map { l in ids.filter(l.dictionaries.contains) } ?? inOrder(ids, for: w)).compactMap { id -> Card.Section? in
+            let entries = d.entries(id, w, in: language)
+            // 가나로 찾으면 소리가 같은 단어가 섞이므로, 단어마다 첫 뜻 앞에 표제어를 적는다.
+            let senses = entries.flatMap { e -> [Sense] in
+                var list = e.senses
+                if isKana(w), e.title != w, !list.isEmpty { list[0].meaning = "\(e.title): " + list[0].meaning }
+                return list
+            }
             guard let first = entries.first, !senses.isEmpty else { return nil }
-            if pron.isEmpty { (title, pron) = (first.title, first.pron) }
+            if pron.isEmpty, !isHanOrKana(w) { (title, pron) = (language.map { $0.headword(w) != w } == true ? w : first.title, first.pron) }
             return Card.Section(id: id, name: d.name(id), senses: Array(senses.prefix(12)))
         }
-        return sections.isEmpty ? nil : Card(word: w, title: title, pron: pron, sections: sections)
+        // 직접 입력했어도 그 언어의 사전에만 있으면 그 언어의 말이다.
+        if language == nil { language = Foreign.allCases.first { l in l.isLatin && sections.allSatisfy { l.dictionaries.contains($0.id) } && d.entries(l.id, w).first?.isFromEnglish != true } }
+        return sections.isEmpty ? nil : Card(word: w, title: title, pron: pron, sections: sections, language: language)
     }
 }
 
 @MainActor final class AppModel: ObservableObject {
     enum Tab: CaseIterable { case compare, notebook, settings
-        var title: String { switch self { case .compare: loc("찾기·비교"); case .notebook: loc("영어단어장"); case .settings: loc("설정") } }
+        var title: String { switch self { case .compare: loc("찾기·비교"); case .notebook: loc("단어장"); case .settings: loc("설정") } }
     }
     enum AI: Equatable { case none, writing(String), done(String), message(String)
         var text: String { switch self { case .writing(let t), .done(let t): t; default: "" } }
@@ -92,7 +109,7 @@ final class Lookup: @unchecked Sendable {
     @Published private(set) var isSearching = false
     @Published private(set) var ai = AI.none
     @Published private(set) var selection: Selection
-    @Published private(set) var dictionaries: [Dict] = []   // 이 Mac에 내려받은 사전
+    @Published private(set) var dictionaries: [Dict] = []   // 사전 앱에서 체크했고 이 Mac에 내려받은 사전
     @Published var selectedNote: UUID?
     @Published var isFirstRun = false
     @Published private(set) var hasImported = false   // 다른 Mac의 설정을 가져왔는지
@@ -100,6 +117,19 @@ final class Lookup: @unchecked Sendable {
     @Published var isFromQuick = false   // 큰 창을 검색창에서 열었는지. 그렇다면 Esc로 검색창에 돌아간다.
     let tabKey = PassthroughSubject<Int, Never>(), findKey = PassthroughSubject<Void, Never>()   // Tab(1), ⇧Tab(-1), ⌘F
     @Published var language = Language.current { didSet { Language.current = language; onLanguage(); if case .none = ai {} else { explain() } } }
+    /// 우리말로 찾을 때 함께 볼 언어. 한영사전과 그 언어의 사전을 모두 켰을 때만 쓴다.
+    @Published var wanted = AppModel.savedLanguages ?? [] { didSet {
+        UserDefaults.standard.set(wanted.map(\.rawValue).sorted(), forKey: "alsoLanguages")
+        UserDefaults.standard.set(wanted.contains(.ja), forKey: "koreanToJapanese")   // 이전 버전으로 돌아가도 이어지게 한다.
+    } }
+    private static var savedLanguages: Set<Foreign>? {
+        if let all = UserDefaults.standard.stringArray(forKey: "alsoLanguages") { return Set(all.compactMap(Foreign.init)) }
+        return UserDefaults.standard.object(forKey: "koreanToJapanese") == nil ? nil : UserDefaults.standard.bool(forKey: "koreanToJapanese") ? [.ja] : []
+    }
+    func has(_ id: String) -> Bool { dictionaries.contains { $0.id == id } }
+    func canFind(_ l: Foreign) -> Bool { [koID, l.id].allSatisfy { selection.ids.contains($0) && has($0) } }
+    var languages: [Foreign] { Foreign.allCases.filter { wanted.contains($0) && canFind($0) } }
+    private(set) var origins: [String: Foreign] = [:]   // 다른 언어의 목록에서 고른 단어(소문자)와 그 언어
     let hotKeys = HotKeyCenter(), updates = Updates(), keyboard = ForcedKeyboard()
     let lookup = Lookup(), notebook: Notebook, share: WordShare
     var onSaved: () -> Void = {}, onLanguage: () -> Void = {}
@@ -114,7 +144,7 @@ final class Lookup: @unchecked Sendable {
         notebook = Notebook(folder: folder)
         share = WordShare(notebook: notebook, drive: drive ?? folder.appendingPathComponent("iCloudDrive"))
         share.settings = { [weak self] in
-            self.map { SharedSettings(language: $0.language.rawValue, hotKey: $0.hotKeys.current, splitLanguages: UserDefaults.standard.bool(forKey: "splitLanguages"), dictionaries: $0.selection.ids.sorted()) }
+            self.map { SharedSettings(language: $0.language.rawValue, hotKey: $0.hotKeys.current, splitLanguages: UserDefaults.standard.bool(forKey: "splitLanguages"), dictionaries: $0.selection.ids.sorted(), koreanToJapanese: $0.wanted.contains(.ja), alsoLanguages: $0.wanted.map(\.rawValue).sorted()) }
         }
     }
 
@@ -128,9 +158,10 @@ final class Lookup: @unchecked Sendable {
         // 쓰려는 문장은 그때 비교하던 단어를 위한 것이다. 겹치는 단어가 하나도 없으면 새로 찾는 것이므로 비운다.
         let asked = Set(words.map { $0.lowercased() })
         if related.isDisjoint(with: asked) { (sentence, related) = ("", asked) } else { related.formUnion(asked) }
+        origins = origins.filter { asked.contains($0.key) }
         isSearching = true
         work = Task {
-            let found = await lookup.compare(words, selection: selection)
+            let found = await lookup.compare(words, selection: selection, languages: languages, origins: origins)
             guard !Task.isCancelled else { return }
             (result, isSearching) = (found, false)
             related.formUnion(found.cards.map { $0.word.lowercased() } + found.candidates.map { $0.candidate.word.lowercased() })
@@ -139,7 +170,8 @@ final class Lookup: @unchecked Sendable {
     }
 
     /// adding: 비교할 단어를 이어서 입력하려는 경우. 단어가 하나이면 뒤에 쉼표를 붙여 둔다.
-    func compare(_ words: [String], adding: Bool = false) {
+    func compare(_ words: [String], adding: Bool = false, origins: [String: Foreign] = [:]) {
+        self.origins = origins
         tab = .compare
         input = words.joined(separator: ", ") + (adding && words.count == 1 && !isHangul(words[0]) ? ", " : "")
         search()
@@ -153,6 +185,7 @@ final class Lookup: @unchecked Sendable {
         var words = result.cards.map(\.word)
         if let i = words.firstIndex(where: { $0.lowercased() == word.lowercased() }) { if words.count > 1 { words.remove(at: i) } } else { words = words.suffix(3) + [word] }
         let keep = result.candidates
+        if let l = keep.first(where: { $0.candidate.word == word })?.language, l.isLatin { origins[word.lowercased()] = l }
         input = words.joined(separator: ", ")
         search()
         if !keep.isEmpty { let w = work; Task { await w?.value; result.candidates = keep } }
@@ -161,7 +194,7 @@ final class Lookup: @unchecked Sendable {
     func explain() {
         aiWork?.cancel()
         if let reason = Explainer.unavailableReason { ai = .message(reason); return }
-        let cards = result.cards, names = Language.code + ":" + cards.map(\.title).joined(separator: ","), situation = sentence.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cards = result.cards, names = Language.code + ":" + cards.map { $0.title + ($0.language.map { "/\($0)" } ?? "") }.joined(separator: ","), situation = sentence.trimmingCharacters(in: .whitespacesAndNewlines)
         ai = .writing("")
         aiWork = Task {
             do {
@@ -186,7 +219,7 @@ final class Lookup: @unchecked Sendable {
     func toggleSaved(_ card: Card) {
         if notebook.remove(words: [card.title]) { return }
         let s = card.summary
-        if notebook.add(words: [card.title], meaning: s.meaning, example: s.example) != nil { onSaved() }
+        if notebook.add(words: [card.title], meaning: s.meaning, example: s.example, origins: Self.origins([card])) != nil { onSaved() }
     }
 
     func toggleSavedComparison() {
@@ -194,13 +227,14 @@ final class Lookup: @unchecked Sendable {
         let meaning = result.cards.map { c in "\(c.title): " + (c.sections.first?.senses.first?.meaning ?? "") }.joined(separator: "\n")
         var memo = ""
         if case .done(let t) = ai { memo = t }
-        if notebook.add(words: result.cards.map(\.title), meaning: meaning, example: sentence, memo: memo) != nil { onSaved() }
+        if notebook.add(words: result.cards.map(\.title), meaning: meaning, example: sentence, memo: memo, origins: Self.origins(result.cards)) != nil { onSaved() }
     }
+    private static func origins(_ cards: [Card]) -> [String: Foreign] { Dictionary(cards.compactMap { c in c.language.map { (c.title.lowercased(), $0) } }) { a, _ in a } }
 
     /// 처음 실행할 때의 준비. 키보드는 ForcedKeyboard가 찾아 저장했고 언어는 시스템 설정을 따르므로, 여기서는 이 Mac에 있는 사전을 고른다.
     func prepareFirstRun() async {
-        let downloaded = await lookup.run(\.downloaded) ?? []
-        try? selection.chooseFirst(from: downloaded)
+        let available = await lookup.run(\.available) ?? []
+        try? selection.chooseFirst(from: available)
         isFirstRun = true
     }
 
@@ -212,8 +246,9 @@ final class Lookup: @unchecked Sendable {
         guard share.isCloud, let s = await share.settingsFromOthers() else { return }
         // 기다리는 동안 사용자가 직접 정한 것은 바꾸지 않는다.
         if language == .system, let l = Language(rawValue: s.language), l != .system { language = l }
+        if Self.savedLanguages == nil, let all = s.alsoLanguages?.compactMap(Foreign.init) ?? s.koreanToJapanese.map({ $0 ? [.ja] : [] }) { wanted = Set(all) }
         if UserDefaults.standard.object(forKey: "splitLanguages") == nil { UserDefaults.standard.set(s.splitLanguages, forKey: "splitLanguages") }
-        let here = Set(await lookup.run(\.downloaded) ?? []).intersection(s.dictionaries)
+        let here = Set(await lookup.run(\.available) ?? []).intersection(s.dictionaries)
         if selection.ids == first, !here.isEmpty { try? selection.choose(here) }
         if hotKeys.current == nil, let key = s.hotKey { hotKeys.change(to: key) }
         hasImported = true
@@ -221,7 +256,7 @@ final class Lookup: @unchecked Sendable {
 
     struct Dict: Equatable { let id: String, name: String }
 
-    /// 사전 앱에서 내려받거나 지운 사전을 목록에 반영한다. after: 마지막으로 확인한 지 이만큼(초) 지났을 때만 확인한다.
+    /// 사전 앱에서 체크하거나 체크를 끈 사전을 목록에 반영한다. after: 마지막으로 확인한 지 이만큼(초) 지났을 때만 확인한다.
     func refreshDictionaries(after seconds: TimeInterval = 0) async {
         guard !isChecking, Date().timeIntervalSince(checkedAt) >= seconds else { return }
         isChecking = true
@@ -234,13 +269,15 @@ final class Lookup: @unchecked Sendable {
     }
 
     private func listDictionaries() async {
-        let now = await lookup.run { d in d.downloaded.map { Dict(id: $0, name: d.name($0)) } } ?? []
+        let now = await lookup.run { d in d.available.map { Dict(id: $0, name: d.name($0)) } } ?? []
         if now != dictionaries { dictionaries = now }
     }
 
     func setDictionary(_ id: String, on: Bool) {
         guard selection.ids.contains(id) != on else { return }
         try? selection.toggle(id)
+        // 영어와 짝을 이룬 사전을 켜면 그 언어도 함께 보게 한다. 필요 없으면 언어 스위치만 끌 수 있다.
+        if on, let l = Foreign.allCases.first(where: { $0.id == id }) { wanted.insert(l) }
         if !result.cards.isEmpty { search() }
     }
 }

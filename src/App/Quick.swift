@@ -3,7 +3,7 @@ import SwiftUI
 
 /// 빠른 검색창의 내용. 입력하는 동안 바로 찾는다.
 @MainActor final class QuickModel: ObservableObject {
-    @Published var text = "" { didSet { if text != oldValue { action = nil; search() } } }
+    @Published var text = "" { didSet { if text != oldValue { action = nil; if picked?.word != text { picked = nil }; search() } } }
     @Published private(set) var rows: [Row] = []
     @Published private(set) var isEmptyResult = false
     @Published var selected = 0 { didSet { if selected != oldValue { (expanded, action) = (false, nil) } } }
@@ -12,12 +12,14 @@ import SwiftUI
     @Published private(set) var notice = ""   // 저장했다는 알림. 잠깐 보였다 사라진다.
     @Published private(set) var action: Int?   // Tab으로 고른 아래쪽 단추. 없으면 입력칸과 목록을 쓰는 중이다.
     var barLeft: CGFloat = .infinity   // 단추가 시작하는 자리. 그 왼쪽을 끌면 창이 움직인다.
+    var keyboardLeft: CGFloat = .infinity   // 입력칸 오른쪽 키보드 단추가 시작하는 자리
     @Published var maxList: CGFloat = 520   // 화면에 들어가는 목록 높이
     var close: () -> Void = {}, onOpen: (AppModel.Tab) -> Void = { _ in }, onResize: (CGFloat) -> Void = { _ in }
     private var work: Task<Void, Never>?
     private var back: (query: String, words: [String])?   // 방금 본 한→영 목록
+    private var picked: (word: String, language: Foreign)?   // 다른 언어의 줄에서 골라 채운 단어
     private var searchedWith: [String] = []
-    private var settings: [String] { app.selection.ids.sorted() + [Language.code] }
+    private var settings: [String] { app.selection.ids.sorted() + [Language.code] + app.languages.map(\.rawValue) }
 
     init(app: AppModel) { self.app = app }
 
@@ -35,8 +37,8 @@ import SwiftUI
             // 빠르게 입력하는 동안에는 마지막 글자까지 기다린다.
             try? await Task.sleep(for: .milliseconds(70))
             guard !Task.isCancelled else { return }
-            let selection = app.selection, back = back
-            var found = await app.lookup.run { d in Search(dicts: d, sources: selection.usable(in: d)).rows(query, back: back) } ?? []
+            let selection = app.selection, back = back, language = picked?.language
+            var found = await app.lookup.run { d in Search(dicts: d, sources: selection.usable(in: d)).rows(query, back: back, in: language) } ?? []
             guard !Task.isCancelled else { return }
             if found.isEmpty {
                 let s = Spelling(query)
@@ -46,12 +48,25 @@ import SwiftUI
             let words = found.filter { $0.kind == .korean }.map { $0.word.lowercased() }
             if !words.isEmpty { self.back = (query, words) }
             (rows, selected, isEmptyResult, expanded) = (found, 0, found.isEmpty, false)
+            let languages = app.languages
+            guard !languages.isEmpty, isHangul(query) else { return }
+            let more = await app.lookup.run { d in Search(dicts: d, sources: selection.usable(in: d)).foreign(query, languages) { loc("영어를 거쳐 찾음: %@", $0) } } ?? []
+            guard !Task.isCancelled, !more.isEmpty else { return }
+            // 첫 화면에 여러 언어가 함께 보이게 영어 다섯 줄(두 언어를 더하면 세 줄) 뒤에 넣는다. 그사이 고른 줄과 펼친 상태는 그대로 둔다.
+            let at = min(languages.count > 1 ? 3 : 5, rows.prefix { $0.kind == .korean }.count), (now, open) = (selected, expanded)
+            rows.insert(contentsOf: more, at: at)
+            if now >= at, now > 0 { selected = now + more.count; expanded = open }
+            self.back = (query, words + more.map { $0.word.lowercased() })
         }
     }
 
     func move(_ by: Int) { if !rows.isEmpty { selected = min(max(selected + by, 0), rows.count - 1) } }
     /// 고른 줄의 단어로 채운다. 달라지는 것이 없으면 false.
-    func complete() -> Bool { guard let r = current, r.word != text else { return false }; text = r.word; return true }
+    func complete() -> Bool { guard let r = current, r.word != text else { return false }; look(up: r); return true }
+    private func look(up r: Row) {
+        picked = r.language.map { (r.word, $0) }
+        if text == r.word { search() } else { text = r.word }
+    }
 
     struct Action { let title: String, key: String, run: @MainActor () -> Void }
     var actions: [Action] {
@@ -59,21 +74,24 @@ import SwiftUI
         return (r?.saving == nil ? [] : [Action(title: loc("저장"), key: "⌘↩", run: save)])
             + (r == nil ? [] : [Action(title: loc("비교·AI 설명"), key: "⌥↩", run: compare)])
             + (r?.copy.isEmpty == false ? [Action(title: loc("복사"), key: "⌘C", run: copy)] : [])
-            + [Action(title: loc("영어단어장"), key: "", run: { [weak self] in self?.onOpen(.notebook) }), Action(title: loc("설정"), key: "", run: { [weak self] in self?.onOpen(.settings) })]
+            + [Action(title: loc("단어장"), key: "", run: { [weak self] in self?.onOpen(.notebook) }), Action(title: loc("설정"), key: "", run: { [weak self] in self?.onOpen(.settings) })]
     }
+
+    /// 키보드 단추는 아래쪽 단추 다음 자리에 있다. 입력칸에서 ⇧Tab을 누르면 바로 간다.
+    var isOnKeyboard: Bool { action == actions.count }
 
     /// 단추 사이를 옮긴다. 양 끝을 지나면 입력칸으로 돌아온다.
     func step(_ by: Int) {
-        let n = actions.count, i = (action ?? (by > 0 ? -1 : n)) + by
+        let n = actions.count + (app.keyboard.canSwitch ? 1 : 0), i = (action ?? (by > 0 ? -1 : n)) + by
         action = (0..<n).contains(i) ? i : nil
     }
     func leaveActions() { action = nil }
-    func press() { if let i = action, actions.indices.contains(i) { actions[i].run() } else { choose(selected) } }
+    func press() { if isOnKeyboard { app.keyboard.next() } else if let i = action, actions.indices.contains(i) { actions[i].run() } else { choose(selected) } }
 
     /// Enter, 클릭, ⌘숫자: 뜻이면 그 자리에서 펼치거나 접고, 후보나 추천 단어이면 그 단어로 다시 찾는다.
     func choose(_ i: Int) {
         guard rows.indices.contains(i) else { return }
-        guard rows[i].kind == .sense else { text = rows[i].word; return }
+        guard rows[i].kind == .sense else { look(up: rows[i]); return }
         let open = selected != i || !expanded
         selected = i
         expanded = open
@@ -81,10 +99,15 @@ import SwiftUI
 
     func save() {
         guard let r = current, let s = r.saving else { return }
-        if app.notebook.add(words: [r.word], meaning: s.meaning, example: s.example) != nil { app.onSaved() }
+        if app.notebook.add(words: [r.word], meaning: s.meaning, example: s.example, origins: origins(of: r)) != nil { app.onSaved() }
         let text = app.notebook.problem ?? loc("‘%@’ 단어장에 저장했습니다", r.word)
         notice = text
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in if self?.notice == text { self?.notice = "" } }
+    }
+
+    private func origins(of r: Row) -> [String: Foreign] {
+        guard let l = r.language, l.isLatin else { return [:] }
+        return Dictionary((r.compare + [r.word]).map { ($0.lowercased(), l) }) { a, _ in a }
     }
 
     func compare() {
@@ -92,7 +115,7 @@ import SwiftUI
         // 우리말을 찾고 바로 누르면 우리말을 그대로 넘겨, 비교 창에서 영어 후보를 고를 수 있게 한다.
         let asIs = typed.count > 1 || (selected == 0 && current?.kind == .korean)
         guard let words = asIs ? typed : current?.compare, !words.isEmpty else { return }
-        app.compare(words, adding: true)
+        app.compare(words, adding: true, origins: asIs ? [:] : current.map(origins) ?? [:])
         app.keyboard.isHandedOver = true
         onOpen(.compare)
     }
@@ -118,7 +141,7 @@ final class QuickPanel: NSPanel {
         (level, isOpaque, backgroundColor, hasShadow, isReleasedWhenClosed, hidesOnDeactivate) = (.floating, false, .clear, false, false, false)
         collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
         animationBehavior = .utilityWindow
-        let host = NSHostingView(rootView: QuickView(model: model, app: model.app, notebook: notebook))
+        let host = NSHostingView(rootView: QuickView(model: model, app: model.app, notebook: notebook, keyboard: model.app.keyboard))
         host.sizingOptions = []   // 높이는 아래 onResize에서 맞춘다.
         contentView = host
         // 위쪽은 그대로 두고 항목 수에 맞춰 아래로 늘이고 줄인다.
@@ -195,6 +218,7 @@ final class QuickPanel: NSPanel {
         if flags == .command {
             if event.keyCode == 36 || event.keyCode == 76 { commit(); model.save(); return true }
             if let n = Self.digits.firstIndex(of: event.keyCode) { model.choose(n); return true }
+            if event.keyCode == 40 { commit(); model.app.keyboard.next(); return true }   // ⌘K
             if event.keyCode == 8, (firstResponder as? NSTextView)?.selectedRange().length ?? 0 == 0 { model.copy(); return true }
         }
         let edit: [UInt16: Selector] = [0: #selector(NSText.selectAll), 7: #selector(NSText.cut), 8: #selector(NSText.copy(_:)), 9: #selector(NSText.paste), 6: Selector(("undo:"))]
@@ -208,6 +232,7 @@ final class QuickPanel: NSPanel {
     /// 입력한 글자를 뺀 위쪽 줄과 맨 아래 안내 글을 끌면 창이 움직인다.
     func isHandle(_ p: NSPoint) -> Bool {
         let y = frame.height - p.y
+        if (16...74).contains(y), p.x >= model.keyboardLeft { return false }
         if (16...74).contains(y), let field = contentView?.firstField {
             let left = field.convert(NSPoint.zero, to: nil).x, width = (field.stringValue as NSString).size(withAttributes: [.font: field.font!]).width
             return !(left - 4...left + max(width, 40) + 12).contains(p.x)
@@ -284,6 +309,7 @@ struct QuickView: View {
     @ObservedObject var model: QuickModel
     @ObservedObject var app: AppModel
     @ObservedObject var notebook: Notebook
+    @ObservedObject var keyboard: ForcedKeyboard
     @State private var height: CGFloat = 0
 
     var body: some View {
@@ -291,6 +317,7 @@ struct QuickView: View {
             HStack(spacing: 10) {
                 Image(systemName: "character.book.closed").font(.title2).foregroundStyle(.secondary)
                 QuickField(model: model, placeholder: loc("영어나 한국어 단어")).frame(height: 34)
+                if keyboard.canSwitch, let id = keyboard.active { switcher(id) }
             }
             .padding(.horizontal, 18).padding(.vertical, 12)
             if !model.rows.isEmpty {
@@ -322,6 +349,18 @@ struct QuickView: View {
         .fixedSize(horizontal: false, vertical: true)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { model.onResize($0) }
         .frame(width: QuickPanel.width).frame(maxHeight: .infinity, alignment: .top)
+    }
+
+    /// 지금 키보드를 보여 주고, 누르면 다음 키보드로 바꾼다.
+    private func switcher(_ id: String) -> some View {
+        let on = model.isOnKeyboard, help = loc("키보드 바꾸기 (지금: %@)", keyboard.activeName)
+        return Button(action: keyboard.next) {
+            HStack(spacing: 4) { Text(Keyboard.label(id)).fontWeight(.semibold).frame(minWidth: 18); Text("⌘K").opacity(0.65) }.font(.caption).padding(.horizontal, 8).padding(.vertical, 5)
+                .foregroundStyle(on ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+                .background(on ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.quaternary), in: RoundedRectangle(cornerRadius: 6))
+        }
+        .buttonStyle(.plain).fixedSize().help(help).accessibilityLabel(help).accessibilityAddTraits(on ? .isSelected : [])
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX } action: { model.keyboardLeft = $0 }
     }
 
     /// 저장 표시는 같은 단어의 첫 줄에만 붙인다.
@@ -367,6 +406,8 @@ struct QuickRow: View {
         case .british: ("UK", .indigo)
         case .synonyms: (loc("유"), .green)
         case .korean: (loc("국"), .orange)
+        case .japanese: ("日", .purple)
+        case .french: ("FR", .teal)
         case nil: (row.kind == .back ? "↩︎" : "→", .gray)
         case .other: (loc("사전"), .gray)
         }
@@ -376,7 +417,7 @@ struct QuickRow: View {
         HStack(alignment: .top, spacing: 12) {
             Text(badge.text).font(.system(size: 13, weight: .bold)).foregroundStyle(.white).frame(width: 34, height: 34).background(badge.color.gradient, in: RoundedRectangle(cornerRadius: 8))
             VStack(alignment: .leading, spacing: 2) {
-                Text(row.kind == .back ? loc("‘%@’ 영어 단어 목록으로 돌아가기", row.word) : row.title).font(.system(size: 16)).lineLimit(expanded ? nil : 2).fixedSize(horizontal: false, vertical: expanded)
+                Text(row.kind == .back ? loc("‘%@’ 단어 목록으로 돌아가기", row.word) : row.title).font(.system(size: 16)).lineLimit(expanded ? nil : 2).fixedSize(horizontal: false, vertical: expanded)
                 let detail = [label, row.detail].filter { !$0.isEmpty }.joined(separator: "   ")
                 if !detail.isEmpty { Text(detail).font(.system(size: 12)).foregroundStyle(on ? AnyShapeStyle(.white.opacity(0.85)) : AnyShapeStyle(.secondary)).lineLimit(expanded ? nil : 1).fixedSize(horizontal: false, vertical: expanded) }
                 if expanded {

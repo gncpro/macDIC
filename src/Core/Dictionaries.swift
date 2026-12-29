@@ -16,6 +16,7 @@ final class Dictionaries: @unchecked Sendable {   // 동시에 쓰는 조회는 
     enum Method: Int { case exact = 0, prefix = 1 }
     private let search: SearchFn, headword: StrFn, data: DataFn, nameOf: StrFn, identify: StrFn, urlOf: URLFn, openAt: OpenFn?
     private var byID: [String: CFTypeRef] = [:]
+    private var active: [String]?   // 사전 앱에서 체크한 사전 ID(사전 앱의 순서). 알 수 없으면 nil이고, 그때는 내려받은 사전을 모두 쓴다.
     private var parsed: [String: Entry] = [:]   // 긴 본문을 되풀이해 해석하지 않도록 본문별로 보관
     private let lock = NSRecursiveLock()   // 사전 API는 한 번에 하나씩 부르고, 본문 해석만 동시에 한다.
 
@@ -37,15 +38,18 @@ final class Dictionaries: @unchecked Sendable {   // 동시에 쓰는 조회는 
         for d in set.allObjects {
             if let id = identify(d as CFTypeRef)?.takeUnretainedValue() as String? { byID[id] = d as CFTypeRef }
         }
+        if let p = dlsym(h, "DCSGetActiveDictionaries"), let on = unsafeBitCast(p, to: CopyFn.self)()?.takeUnretainedValue() as? NSArray {
+            active = on.compactMap { identify($0 as CFTypeRef)?.takeUnretainedValue() as String? }
+        }
     }
 
-    /// 내려받은 사전과 파일 위치
+    /// 이 Mac에 파일이 있는 사전과 그 위치. 사전 앱에서 체크를 끈 사전도 파일은 남는다.
     var files: [String: String] {
-        Dictionary(uniqueKeysWithValues: byID.keys.filter(isDownloaded).compactMap { id in path(id).map { (id, $0) } })
+        Dictionary(uniqueKeysWithValues: byID.keys.filter(hasFile).compactMap { id in path(id).map { (id, $0) } })
     }
 
     /// macOS 목록에는 있지만 아직 내려받지 않은 사전
-    var notDownloaded: [String] { byID.keys.filter { $0 != "com.apple.dictionary.Wikipedia" && !isDownloaded($0) }.sorted() }
+    var notDownloaded: [String] { byID.keys.filter { $0 != "com.apple.dictionary.Wikipedia" && !hasFile($0) }.sorted() }
 
     private func path(_ id: String) -> String? { byID[id].flatMap { urlOf($0)?.takeUnretainedValue() as URL? }?.path }
 
@@ -53,7 +57,7 @@ final class Dictionaries: @unchecked Sendable {   // 동시에 쓰는 조회는 
     func add(_ found: [String: String]) -> Bool {
         lock.withLock {
             var changed = false
-            for (id, file) in found where !isDownloaded(id) || path(id) != file {
+            for (id, file) in found where !hasFile(id) || path(id) != file {
                 guard FileManager.default.fileExists(atPath: file), let d = openAt?(URL(fileURLWithPath: file) as CFURL)?.takeRetainedValue(),
                       identify(d)?.takeUnretainedValue() as String? == id else { continue }
                 byID[id] = d
@@ -63,42 +67,53 @@ final class Dictionaries: @unchecked Sendable {   // 동시에 쓰는 조회는 
         }
     }
 
+    /// 사전 앱에서 체크한 사전이 바뀌면 따라간다.
+    func setActive(_ ids: [String]?) { lock.withLock { active = ids } }
+
+    /// 지금 이 Mac의 사전 상태. 새로 실행한 쪽이 JSON으로 내보낸다.
+    struct Status: Codable { var files: [String: String], active: [String]? }
+    var status: Status { Status(files: files, active: active) }
+
     static let listArgument = "--list-dictionaries"
 
-    /// 이 프로그램을 새로 실행해 지금 내려받은 사전을 알아낸다. 화면은 띄우지 않는다.
-    static func filesNow() -> [String: String] {
-        guard let program = Bundle.main.executableURL else { return [:] }
+    /// 이 프로그램을 새로 실행해 지금 내려받고 체크한 사전을 알아낸다. 화면은 띄우지 않는다. 알아내지 못하면 nil.
+    static func statusNow() -> Status? {
+        guard let program = Bundle.main.executableURL else { return nil }
         let task = Process(), out = Pipe()
         (task.executableURL, task.arguments, task.standardOutput, task.standardError) = (program, [listArgument], out, FileHandle.nullDevice)
-        guard (try? task.run()) != nil else { return [:] }
+        guard (try? task.run()) != nil else { return nil }
         DispatchQueue.global().asyncAfter(deadline: .now() + 10) { if task.isRunning { task.terminate() } }
         let data = out.fileHandleForReading.readDataToEndOfFile()
-        return (try? JSONDecoder().decode([String: String].self, from: data)) ?? [:]
+        return try? JSONDecoder().decode(Status.self, from: data)
     }
 
-    /// filesNow()가 새로 실행한 쪽에서 목록을 내보낸다.
-    static func printFiles() {
-        FileHandle.standardOutput.write((try? JSONEncoder().encode(Dictionaries()?.files ?? [:])) ?? Data())
+    /// statusNow()가 새로 실행한 쪽에서 목록을 내보낸다.
+    static func printStatus() {
+        if let s = Dictionaries()?.status, let data = try? JSONEncoder().encode(s) { FileHandle.standardOutput.write(data) }
     }
 
     /// 이 Mac에 사전 파일이 실제로 있는지. 목록에만 있는 사전과 온라인 위키백과는 제외된다.
-    func isDownloaded(_ id: String) -> Bool {
+    private func hasFile(_ id: String) -> Bool {
         guard id != "com.apple.dictionary.Wikipedia", let d = byID[id],
               let url = urlOf(d)?.takeUnretainedValue() as URL?, url.isFileURL else { return false }
         return FileManager.default.fileExists(atPath: url.path)
     }
 
+    /// 쓸 수 있는 사전인지. 사전 앱에서 체크를 끈 사전은 파일이 남아 있어도 없는 것으로 본다.
+    func isAvailable(_ id: String) -> Bool { lock.withLock { hasFile(id) && active?.contains(id) != false } }
+
     func name(_ id: String) -> String { byID[id].flatMap { nameOf($0)?.takeUnretainedValue() as String? } ?? id }
 
-    /// 내려받은 사전 ID. 잘 아는 사전을 먼저, 나머지는 이름순으로 둔다.
-    var downloaded: [String] {
-        let ids = byID.keys.filter(isDownloaded), known = Style.known.map(\.id)
+    /// 쓸 수 있는 사전 ID. 사전 앱에서 정한 순서로 둔다. 그 순서를 모르면 잘 아는 사전을 먼저, 나머지는 이름순으로 둔다.
+    var available: [String] {
+        if let active { return active.filter(isAvailable) }
+        let ids = byID.keys.filter(hasFile), known = Style.known.map(\.id)
         return known.filter(ids.contains) + ids.filter { !known.contains($0) }.sorted { name($0) < name($1) }
     }
 
     private func records(_ id: String, _ q: String, _ m: Method, _ max: Int) -> [CFTypeRef] {
         // 내려받지 않은 사전은 조회만 해도 macOS가 자동으로 내려받으므로 여기서 막는다.
-        guard isDownloaded(id), let d = byID[id], let a = search(d, q as CFString, m.rawValue, max)?.takeRetainedValue() as NSArray? else { return [] }
+        guard isAvailable(id), let d = byID[id], let a = search(d, q as CFString, m.rawValue, max)?.takeRetainedValue() as NSArray? else { return [] }
         return a.map { $0 as CFTypeRef }
     }
 
@@ -107,7 +122,7 @@ final class Dictionaries: @unchecked Sendable {   // 동시에 쓰는 조회는 
     }
 
     /// 검색어에 걸린 표제어 항목들. 같은 항목은 한 번만 돌려준다.
-    private func pages(_ id: String, _ q: String) -> [Entry] {
+    func pages(_ id: String, _ q: String) -> [Entry] {
         let html = lock.withLock { records(id, q, .exact, 10).compactMap { data($0, 0)?.takeRetainedValue() as String? } }
         var seen = Set<String>()
         return html.compactMap { h in
@@ -234,9 +249,10 @@ struct Entry {
         guard let start = html.range(of: "<html"),
               let doc = try? XMLDocument(xmlString: String(html[start.lowerBound...]), options: [.nodeLoadExternalEntitiesNever, .nodePreserveWhitespace]),
               let entry = doc.rootElement()?.first("entry") ?? doc.rootElement()?.elements(forName: "body").first?.elements.first else { return nil }
+        let sound = entry.first("ph", skip: ["gramb", "sg"])?.text ?? ""
         self.init(id: entry.attribute(forName: "id")?.stringValue ?? UUID().uuidString,
                   title: entry.attribute(forName: "d:title")?.stringValue ?? entry.first("hw")?.text ?? entry.elements(forName: "h1").first?.text ?? "",
-                  pron: entry.first("ph", skip: ["gramb", "sg"])?.text ?? "", root: entry, isPhrase: false)
+                  pron: sound.contains(where: \.isLetter) ? sound : "", root: entry, isPhrase: false)   // 일본어 사전의 악센트 번호(0, 1…)는 발음이 아니다.
     }
 
     /// 본문 안의 숙어·구동사 묶음과 그 이름
@@ -344,6 +360,13 @@ struct Entry {
         }
     }
 
+    /// "☞창(窓)", "＝늘."처럼 풀이 없이 넘기는 항목의 번호와 이름
+    var reference: (id: String, title: String)? {
+        guard let a = (try? root.first("xrg")?.nodes(forXPath: ".//*[local-name()='a']"))?.first as? XMLElement, let title = a.attribute(forName: "title")?.stringValue,
+              let id = a.attribute(forName: "href")?.stringValue?.split(separator: ":").dropFirst(2).first else { return nil }
+        return (String(id), title)
+    }
+
     /// 한영 항목의 영어 대역어를 하나씩 나눈다. 〔별안간〕 같은 구분은 다음 구분이 나올 때까지 이어진다.
     var candidates: [Candidate] {
         root.all("gramb", skip: Self.sub).flatMap { $0.all("semb", skip: Self.sub) }.flatMap { s -> [Candidate] in
@@ -357,6 +380,87 @@ struct Entry {
                                                         isNoun: raw.range(of: #"^\s*\(?(an?|the)\b"#, options: .regularExpression) != nil)
             }
         }
+    }
+
+    // MARK: 일본어 사전
+
+    var isJapanese: Bool { title.range(of: #"[\p{Han}\p{Hiragana}\p{Katakana}]"#, options: .regularExpression) != nil }
+    /// 표제어의 가나 표기. 표제어가 이미 가나이면 비운다.
+    var reading: String { let r = root.first("hw")?.text ?? ""; return r == title ? "" : r }
+
+    /// 영일 항목의 대표 일본어를 앞뜻부터 뽑는다. 굵게 적은 말을 쓰고, 없으면 뜻풀이를 나눠 쓴다.
+    /// fits: 찾는 말과 품사가 맞는지 (용언이면 동사와 형용사, 아니면 명사)
+    func japanese(verb: Bool) -> [(word: String, isCore: Bool, fits: Bool)] {
+        let groups = root.all("gramb", skip: Self.sub).map { g -> (XMLElement, Bool) in
+            let ps = g.first("ps")?.text ?? ""
+            return (g, verb ? ps.contains("動詞") || ps.contains("形容詞") : ps.contains("名詞") && !ps.contains("代名詞"))
+        }
+        func bold(_ e: XMLElement) -> [XMLElement] { e.elements.flatMap { $0.classes.isDisjoint(with: ["t", "bold"]) ? bold($0) : [$0] } }
+        func words(_ onlyBold: Bool) -> [(word: String, isCore: Bool, fits: Bool)] {
+            (groups.filter(\.1) + groups.filter { !$0.1 }).flatMap { g, fits in
+                g.all("semb", skip: Self.sub).prefix(4).flatMap { $0.all("trg", skip: Self.sub.union(["exg"])) }.flatMap { $0.all("trans") }.flatMap { t in
+                    onlyBold ? bold(t).map { ($0.text, $0.classes.contains("t")) } : t.text.split { ",;".contains($0) }.map { (String($0), false) }
+                }.map { word, core in
+                    // …を食べる → 食べる
+                    (clean(word.replacingOccurrences(of: #"（[^）]*）|[(\[〈〖【][^)\]〉〗】]*[)\]〉〗】]|^\s*[…A-Z]*[をがにとで]?(?=.)"#, with: "", options: .regularExpression)), core, fits)
+                }
+            }.filter { !$0.word.isEmpty }
+        }
+        let main = words(true)
+        return main.isEmpty ? words(false) : main
+    }
+
+    /// 일영 항목의 영어 대역어 (예문과 발음 제외)
+    var englishWords: [String] {
+        func text(_ n: XMLNode) -> String {
+            guard let e = n as? XMLElement else { return n.stringValue ?? "" }
+            return e.classes.isDisjoint(with: ["pr", "grnote", "tgr"]) ? (e.children ?? []).map(text).joined() : " "
+        }
+        var seen = Set<String>()
+        return root.all("trans").filter { $0.classes.isDisjoint(with: ["ty_訳文", "ty_用例訳"]) }.flatMap { text($0).split { ";,/.".contains($0) } }.flatMap { s -> [String] in
+            let w = key(englishWord(String(s)).word), t = w.split(separator: " ").map(String.init)
+            // be grateful → grateful, japanese pear → pear
+            return t.count == 2 && (t[0] == "be" || !functionWords.contains(t[0])) ? [w, t[1]] : [w]
+        }.filter { !$0.isEmpty && seen.insert($0).inserted }
+    }
+
+    // MARK: 옥스퍼드 두 언어 사전
+
+    /// 두 언어 사전에서 영어 쪽 항목인지
+    var isFromEnglish: Bool { id.hasPrefix("e_") }
+    /// 명사의 성: 남성 n.m., 여성 n.f.
+    var gender: String {
+        let ps = root.first("ps")?.text ?? ""
+        guard ps.contains("noun") else { return "" }
+        return ps.contains("masculine") ? ps.contains("feminine") ? "n.m./f." : "n.m." : ps.contains("feminine") ? "n.f." : ""
+    }
+
+    /// 뜻마다 맨 앞에 세운 대역어. 예문의 번역은 빼지만, 예문 자리에 있어도 사전이 대표 뜻으로 표시한 것은 넣는다.
+    private func mainWords(_ e: XMLElement, inExample: Bool = false) -> [(text: String, gender: String, isCore: Bool)] {
+        e.elements.flatMap { c -> [(text: String, gender: String, isCore: Bool)] in
+            guard c.classes.contains("trans") else { return c.classes.isDisjoint(with: Self.sub) ? mainWords(c, inExample: inExample || c.classes.contains("exg")) : [] }
+            let isCore = c.attribute(forName: "d:def") != nil
+            guard isCore || !inExample else { return [] }
+            // beau/ belle처럼 성에 따라 바뀌는 말은 첫 모양만 쓰고, 성 표시(f)는 뺀다.
+            let node = c.first("tfrm") ?? c, s = (node.children ?? []).filter { ($0 as? XMLElement)?.classes.isDisjoint(with: ["tgr", "gp", "lev", "reg"]) != false }.map { $0.stringValue ?? "" }.joined()
+            let mark = c.first("tgr")?.text ?? "", gender = ["m": "n.m.", "f": "n.f.", "mf": "n.m./f.", "mpl": "n.m.pl.", "fpl": "n.f.pl."][mark.replacingOccurrences(of: " ", with: "")] ?? ""
+            return s.split { ",;/".contains($0) }.map { (clean($0.replacingOccurrences(of: #"\([^)]*\)|\[[^\]]*\]"#, with: "", options: .regularExpression)), gender, isCore) }.filter { !$0.0.isEmpty }
+        }
+    }
+
+    /// 영어 항목의 대표 대역어. fits: 찾는 말과 품사가 맞는지 (용언이면 동사와 형용사, 아니면 명사)
+    func european(verb: Bool) -> [(word: String, gender: String, isCore: Bool, fits: Bool)] {
+        let groups = root.all("gramb", skip: Self.sub).map { g -> (XMLElement, Bool) in
+            let ps = g.first("ps")?.text ?? ""
+            return (g, verb ? ps.contains("verb") && !ps.contains("adverb") || ps.contains("adjective") : ps.contains("noun") && !ps.contains("pronoun"))
+        }
+        return (groups.filter(\.1) + groups.filter { !$0.1 }).flatMap { g, fits in g.all("semb", skip: Self.sub).prefix(4).flatMap { mainWords($0) }.map { ($0.text, $0.gender, $0.isCore, fits) } }
+    }
+
+    /// 그 언어 항목의 영어 대역어: to eat → eat, a lie → lie
+    var mainEnglish: [String] {
+        var seen = Set<String>()
+        return mainWords(root).map { key($0.text).replacingOccurrences(of: #"^(to|an?|the) (?=\S)"#, with: "", options: .regularExpression) }.filter { !$0.isEmpty && seen.insert($0).inserted }
     }
 
     private var synonyms: [Sense] {

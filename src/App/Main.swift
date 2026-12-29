@@ -4,7 +4,7 @@ import SwiftUI
 
 @main enum Main {
     @MainActor static func main() {
-        if CommandLine.arguments.contains(Dictionaries.listArgument) { Dictionaries.printFiles(); return }
+        if CommandLine.arguments.contains(Dictionaries.listArgument) { Dictionaries.printStatus(); return }
         let app = NSApplication.shared, delegate = AppDelegate()
         app.delegate = delegate
         app.setActivationPolicy(.accessory)
@@ -118,7 +118,7 @@ import SwiftUI
         menu.items += [
             item(loc("빠른 검색"), #selector(openQuick)),
             item(loc("찾기·비교"), #selector(openCompare)),
-            item(loc("영어단어장"), #selector(openNotebook)),
+            item(loc("단어장"), #selector(openNotebook)),
             parent(loc("설정"), [
                 item(loc("설정 열기…"), #selector(openSettings)),
                 .separator(),
@@ -258,7 +258,7 @@ import SwiftUI
         main.addItem(sub("macDIC", [(loc("macDIC 종료"), #selector(NSApplication.terminate), "q")]))
         main.addItem(sub(loc("편집"), [(loc("실행 취소"), Selector(("undo:")), "z"), (loc("다시 실행"), Selector(("redo:")), "Z"), (loc("오려두기"), #selector(NSText.cut), "x"),
                                 (loc("복사"), #selector(NSText.copy), "c"), (loc("붙여넣기"), #selector(NSText.paste), "v"), (loc("모두 선택"), #selector(NSText.selectAll), "a")]))
-        main.addItem(sub(loc("보기"), [(loc("찾기·비교"), #selector(openCompare), "1"), (loc("영어단어장"), #selector(openNotebook), "2"), (loc("설정"), #selector(openSettings), "3"),
+        main.addItem(sub(loc("보기"), [(loc("찾기·비교"), #selector(openCompare), "1"), (loc("단어장"), #selector(openNotebook), "2"), (loc("설정"), #selector(openSettings), "3"),
                                 (loc("설정 열기…"), #selector(openShortcut), ","), (loc("찾기"), #selector(find), "f")]))
         main.addItem(sub(loc("윈도우"), [(loc("닫기"), #selector(NSWindow.performClose), "w")]))
         return main
