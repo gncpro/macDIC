@@ -24,7 +24,7 @@ Explanations are in English or Korean, following the app's language.
 
 ## Install
 
-Download `macDIC-<version>.zip` from [Releases](https://github.com/General-n-Company/macDIC/releases/latest), unzip it, and move macDIC to your Applications folder.
+Download `macDIC-<version>.zip` from [Releases](https://github.com/gncpro/macDIC/releases/latest), unzip it, and move macDIC to your Applications folder.
 
 ## First, download the dictionaries
 

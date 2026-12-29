@@ -24,7 +24,7 @@ macDIC은 Mac에 들어 있는 Apple AI 모델을 씁니다. Apple Intelligence�
 
 ## 설치
 
-[Releases](https://github.com/General-n-Company/macDIC/releases/latest)에서 `macDIC-<버전>.zip`을 내려받아 압축을 풀고, macDIC을 응용 프로그램 폴더로 옮깁니다.
+[Releases](https://github.com/gncpro/macDIC/releases/latest)에서 `macDIC-<버전>.zip`을 내려받아 압축을 풀고, macDIC을 응용 프로그램 폴더로 옮깁니다.
 
 ## 준비: 사전 내려받기
 

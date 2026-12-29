@@ -24,7 +24,7 @@ macDIC は、Mac に内蔵された Apple の AI モデルを使います。Appl
 
 ## インストール
 
-[Releases](https://github.com/General-n-Company/macDIC/releases/latest) から `macDIC-<バージョン>.zip` をダウンロードして展開し、macDIC をアプリケーションフォルダに移動します。
+[Releases](https://github.com/gncpro/macDIC/releases/latest) から `macDIC-<バージョン>.zip` をダウンロードして展開し、macDIC をアプリケーションフォルダに移動します。
 
 ## 準備：辞書のダウンロード
 

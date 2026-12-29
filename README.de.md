@@ -24,7 +24,7 @@ Die Erklärungen erscheinen je nach Sprache der App auf Koreanisch oder Englisch
 
 ## Installation
 
-Lade `macDIC-<Version>.zip` unter [Releases](https://github.com/General-n-Company/macDIC/releases/latest) herunter, entpacke die Datei und bewege macDIC in den Ordner „Programme“.
+Lade `macDIC-<Version>.zip` unter [Releases](https://github.com/gncpro/macDIC/releases/latest) herunter, entpacke die Datei und bewege macDIC in den Ordner „Programme“.
 
 ## Vorbereitung: Lexika laden
 

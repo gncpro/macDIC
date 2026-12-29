@@ -110,7 +110,7 @@ if [[ "$what" == release ]]; then
   feed="$work/feed"; mkdir "$feed"
   ditto -c -k --sequesterRsrc --keepParent "$bundle" "$feed/macDIC-$version.zip"
   if [[ -f appcast.xml ]]; then cp appcast.xml "$feed/"; fi
-  "$sparkle/bin/generate_appcast" --maximum-deltas 0 --download-url-prefix "https://github.com/General-n-Company/macDIC/releases/download/v$version/" "$feed"
+  "$sparkle/bin/generate_appcast" --maximum-deltas 0 --download-url-prefix "https://github.com/gncpro/macDIC/releases/download/v$version/" "$feed"
   cp "$feed/macDIC-$version.zip" "$out/"
   cp "$feed/appcast.xml" appcast.xml
   echo "배포 파일: $out"
