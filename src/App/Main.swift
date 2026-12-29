@@ -93,7 +93,12 @@ import SwiftUI
             status.menu = menu
             status.button?.performClick(nil)
             status.menu = nil
-        } else { toggle() }
+        } else {
+            // 열린 검색창은 아이콘을 누르는 순간 먼저 사라질 수 있다. 그때 다시 열면 닫을 수 없으므로 닫은 것으로 본다.
+            let isClosing = quick.wasJustLeft
+            // 메뉴 막대가 클릭 처리를 마친 다음에 열어야 검색창이 키보드 입력을 받는다.
+            DispatchQueue.main.async { [self] in if isClosing { quick.onDismiss() } else { openQuick() } }
+        }
     }
 
     private func makeStatusMenu() -> NSMenu {
@@ -139,10 +144,6 @@ import SwiftUI
         menu.addItem(withTitle: "macDIC " + Updates.version, action: nil, keyEquivalent: "")   // 누를 수 없는 회색 줄
         menu.addItem(withTitle: loc("macDIC 종료"), action: #selector(NSApplication.terminate), keyEquivalent: "q")
         return menu
-    }
-
-    private func toggle() {
-        if let window, window.isVisible, window.isKeyWindow { closeWindow() } else { show() }
     }
 
     /// 창을 닫고 쓰던 앱으로 돌아간다. 숨기기만 하면 다음에 검색창을 열 때 이 창도 함께 나온다.

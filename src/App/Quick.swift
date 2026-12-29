@@ -163,7 +163,14 @@ final class QuickPanel: NSPanel {
     }
 
     override var canBecomeKey: Bool { true }
-    override func resignKey() { super.resignKey(); orderOut(nil) }
+    private var leftAt = -Double.infinity
+    /// 다른 곳을 눌러 방금 사라졌는지
+    var wasJustLeft: Bool { ProcessInfo.processInfo.systemUptime - leftAt < 0.5 }
+    override func resignKey() {
+        super.resignKey()
+        if isVisible { leftAt = ProcessInfo.processInfo.systemUptime }
+        orderOut(nil)
+    }
     override func cancelOperation(_ sender: Any?) { dismiss() }
     private func dismiss() { orderOut(nil); onDismiss() }
     override func orderOut(_ sender: Any?) {
