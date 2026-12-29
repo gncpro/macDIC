@@ -1,0 +1,19 @@
+<?xml version="1.0" standalone="yes"?><!-- sparkle-sign-warning:
+IMPORTANT: This file was signed by Sparkle. Any modifications to this file requires re-signing this file with generate_appcast or sign_update! The signed signature will be embedded at the end of this file.
+--><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+    <channel>
+        <title>macDIC</title>
+        <sparkle:bundleIdentifier>com.beret21.macdic</sparkle:bundleIdentifier>
+        <item>
+            <title>0.4.37</title>
+            <pubDate>Tue, 29 Dec 2026 11:51:08 +0900</pubDate>
+            <sparkle:version>0.4.37</sparkle:version>
+            <sparkle:shortVersionString>0.4.37</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/General-n-Company/macDIC/releases/download/v0.4.37/macDIC-0.4.37.zip" length="2716190" type="application/octet-stream" sparkle:edSignature="r4H01BAZEaDzkGEl8wtr3JMYHGqBF1cBqSpRFZO3dwS3zsR3owMGNpVkB5D/V1Hlq20p0mes8MX0IsfTRrzhCw=="></enclosure>
+        </item>
+    </channel>
+</rss><!-- sparkle-signatures:
+edSignature: CjesIXoUjvhjHyDBstvgorKJQ3k1mvaVjjMMrdYal7240wKRaH7bXmGGBSJE84zU3aCUNKI8/QfGXaaLQ2HcBQ==
+length: 1133
+-->
