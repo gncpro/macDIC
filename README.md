@@ -51,7 +51,7 @@ Your word list is stored in `~/Library/Application Support/macDIC/vocabulary.jso
 
 ## Good to know
 
-macDIC reads individual dictionaries through DictionaryServices features that Apple does not document. A macOS update could break them, and the app can't be offered on the App Store. This is a personal project, not affiliated with Apple or the dictionary publishers.
+macDIC reads individual dictionaries through DictionaryServices features that Apple does not document. A macOS update could break them, and the app can't be offered on the App Store. macDIC is a free, open source project by General & Company. It is not affiliated with Apple or the dictionary publishers.
 
 ## Build from source
 

@@ -51,7 +51,7 @@ Die Vokabelliste liegt unter `~/Library/Application Support/macDIC/vocabulary.js
 
 ## Gut zu wissen
 
-macDIC fragt einzelne Lexika über Funktionen von DictionaryServices ab, die Apple nicht dokumentiert. Ein macOS-Update könnte sie unbrauchbar machen, und die App kann nicht im App Store angeboten werden. Dies ist ein privates Projekt ohne Verbindung zu Apple oder den Wörterbuchverlagen.
+macDIC fragt einzelne Lexika über Funktionen von DictionaryServices ab, die Apple nicht dokumentiert. Ein macOS-Update könnte sie unbrauchbar machen, und die App kann nicht im App Store angeboten werden. macDIC ist ein kostenloses Open-Source-Projekt von General & Company ohne Verbindung zu Apple oder den Wörterbuchverlagen.
 
 ## Aus dem Quellcode bauen
 

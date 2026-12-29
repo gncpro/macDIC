@@ -51,7 +51,7 @@ Le carnet est enregistré dans `~/Library/Application Support/macDIC/vocabulary.
 
 ## Bon à savoir
 
-macDIC interroge chaque dictionnaire au moyen de fonctions de DictionaryServices qu'Apple ne documente pas. Une mise à jour de macOS peut les rendre inopérantes, et l'app ne peut pas être proposée sur l'App Store. Il s'agit d'un projet personnel, sans lien avec Apple ou les éditeurs des dictionnaires.
+macDIC interroge chaque dictionnaire au moyen de fonctions de DictionaryServices qu'Apple ne documente pas. Une mise à jour de macOS peut les rendre inopérantes, et l'app ne peut pas être proposée sur l'App Store. macDIC est un projet gratuit et open source de General & Company, sans lien avec Apple ou les éditeurs des dictionnaires.
 
 ## Compiler depuis les sources
 

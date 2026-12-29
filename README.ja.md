@@ -51,7 +51,7 @@ macDIC は、Mac に内蔵された Apple の AI モデルを使います。Appl
 
 ## 注意点
 
-辞書ごとの検索には、Apple が文書化していない macOS の機能（DictionaryServices）を使っています。macOS の更新で動かなくなる可能性があり、App Store では配布できません。Apple、各辞書の出版社とは関係のない個人プロジェクトです。
+辞書ごとの検索には、Apple が文書化していない macOS の機能（DictionaryServices）を使っています。macOS の更新で動かなくなる可能性があり、App Store では配布できません。macDIC は General & Company が公開する無料のオープンソースで、Apple や各辞書の出版社とは関係ありません。
 
 ## ソースからビルド
 

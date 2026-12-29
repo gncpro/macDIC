@@ -51,7 +51,7 @@ macDIC 使用 Mac 內建的 Apple AI 模型，也就是 Apple Intelligence 所�
 
 ## 注意事項
 
-依辭典查詢使用了 Apple 未公開文件的 macOS 功能（DictionaryServices）。macOS 更新後可能失效，也無法在 App Store 上架。這是個人專案，與 Apple 及各辭典出版社無關。
+依辭典查詢使用了 Apple 未公開文件的 macOS 功能（DictionaryServices）。macOS 更新後可能失效，也無法在 App Store 上架。macDIC 是 General & Company 發布的免費開源專案，與 Apple 及各辭典出版社無關。
 
 ## 從原始碼建置
 

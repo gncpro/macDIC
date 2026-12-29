@@ -51,7 +51,7 @@ El vocabulario se guarda en `~/Library/Application Support/macDIC/vocabulary.jso
 
 ## Ten en cuenta
 
-macDIC consulta cada diccionario mediante funciones de DictionaryServices que Apple no documenta. Una actualización de macOS podría hacer que dejen de funcionar, y la app no puede publicarse en el App Store. Es un proyecto personal sin relación con Apple ni con las editoriales de los diccionarios.
+macDIC consulta cada diccionario mediante funciones de DictionaryServices que Apple no documenta. Una actualización de macOS podría hacer que dejen de funcionar, y la app no puede publicarse en el App Store. macDIC es un proyecto gratuito y de código abierto de General & Company, sin relación con Apple ni con las editoriales de los diccionarios.
 
 ## Compilar desde el código fuente
 

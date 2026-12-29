@@ -51,7 +51,7 @@ macDIC은 Mac에 들어 있는 Apple AI 모델을 씁니다. Apple Intelligence�
 
 ## 알아 둘 점
 
-사전별 조회에는 Apple이 문서로 공개하지 않은 macOS 기능(DictionaryServices)을 씁니다. macOS가 바뀌면 동작하지 않을 수 있고, App Store에는 올릴 수 없습니다. Apple, 각 사전 출판사와 관계없는 개인 프로젝트입니다.
+사전별 조회에는 Apple이 문서로 공개하지 않은 macOS 기능(DictionaryServices)을 씁니다. macOS가 바뀌면 동작하지 않을 수 있고, App Store에는 올릴 수 없습니다. macDIC은 General & Company가 공개한 무료 오픈소스이며 Apple, 각 사전 출판사와는 관계가 없습니다.
 
 ## 직접 빌드하기
 
