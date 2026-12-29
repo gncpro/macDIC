@@ -2,9 +2,25 @@
 
 [English](README.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · **Español** · [Français](README.fr.md) · [Deutsch](README.de.md)
 
-Busca, compara y reúne palabras inglesas con los diccionarios incluidos en macOS. Está pensado sobre todo para coreanos que estudian inglés.
+Busca, compara y reúne palabras inglesas con los diccionarios incluidos en macOS. Está pensado sobre todo para coreanos que estudian inglés. La IA de Apple incluida en tu Mac explica en qué se diferencian las palabras parecidas y elige la que encaja en tu frase.
 
 macDIC es una **app para la barra de menús** que funciona por sí sola, sin instalar nada más. Requiere macOS 14 o posterior (26 o posterior para las explicaciones con IA) y está disponible en coreano e inglés.
+
+## IA de Apple
+
+macDIC usa el modelo de IA de Apple incluido en tu Mac, el mismo que emplea Apple Intelligence.
+
+- **Explica las diferencias:** compara de dos a cuatro palabras y te dirá cuándo se usa cada una y qué la distingue de las demás. La explicación aparece automáticamente.
+- **Elige la palabra adecuada:** escribe la frase o la situación que tienes en mente y elegirá la mejor de las palabras que estás comparando, con el motivo.
+- **Parte del diccionario:** recibe las definiciones y los ejemplos de los diccionarios de tu Mac, que siguen a la vista para que puedas comprobarlos.
+- **Todo queda en tu Mac:** el modelo funciona en el propio dispositivo. Tus palabras y frases no se envían a ningún servidor de IA, y no hace falta cuenta, clave de API ni pago.
+- **Se guarda en tu vocabulario:** al guardar una comparación, la explicación se guarda con ella como nota.
+
+Las explicaciones aparecen en coreano o en inglés, según el idioma de la app.
+
+**Requisitos:** macOS 26 o posterior, un Mac con chip de Apple (M1 o posterior) y Apple Intelligence activado. Sin ello, todo lo demás funciona igual.
+
+**Ten en cuenta:** la IA puede equivocarse y siempre elige una de tus palabras, aunque ninguna encaje. Consulta también las definiciones.
 
 ## Instalación
 
@@ -24,7 +40,6 @@ Este repositorio no contiene ningún diccionario. macDIC lee los que tienes en t
 
 - **Búsqueda rápida:** pulsa tu atajo y empieza a escribir. Los significados aparecen al momento, en inglés o en coreano. Pulsa Intro para ver el significado completo y los ejemplos, ⌘Intro para guardar la palabra o ⌥Intro para compararla.
 - **Buscar y comparar:** escribe hasta cuatro palabras separadas por comas para ver significados, ejemplos y sinónimos en paralelo. Si escribes una palabra coreana, compara las palabras inglesas equivalentes.
-- **Diferencias:** la IA de Apple incluida en tu Mac explica en qué se diferencian las palabras y elige la que encaja en tu frase. Responde en coreano o en inglés y puede equivocarse, así que consulta también las definiciones. Requiere macOS 26 o posterior, un Mac con chip de Apple (M1 o posterior) y Apple Intelligence activado. Sin Apple Intelligence, todo lo demás funciona igual.
 - **Vocabulario:** guarda significados, ejemplos y notas, y expórtalos como CSV. Las palabras eliminadas se pueden recuperar de la papelera. En los ajustes puedes agruparlas por idioma.
 - **Sincronización con iCloud:** mantiene el vocabulario al día en los Mac con la misma cuenta de Apple, a través de tu propio iCloud Drive. Se activa al abrir la app por primera vez y puedes desactivarla en los ajustes para guardar todo solo en este Mac. Un Mac nuevo también recibe el idioma, el atajo y los diccionarios elegidos. También puedes usar una carpeta de Dropbox.
 - **Atajo:** elige las teclas para mostrar u ocultar la app. Al principio no hay ninguna. La búsqueda rápida se abre con el teclado inglés de tu Mac y, al cerrarla, vuelve el teclado anterior. Puedes elegir otro teclado o desactivarlo.

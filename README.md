@@ -2,9 +2,25 @@
 
 **English** · [한국어](README.ko.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md)
 
-Look up, compare, and collect English words using the dictionaries built into macOS. Made mainly for Korean learners of English.
+Look up, compare, and collect English words using the dictionaries built into macOS. Made mainly for Korean learners of English. Apple's on-device AI explains how similar words differ and picks the one that fits your sentence.
 
 macDIC is a **menu bar app** that works on its own. It needs macOS 14 or later (26 or later for AI explanations) and is available in English and Korean.
+
+## Apple AI
+
+macDIC uses the Apple AI model built into your Mac, the one behind Apple Intelligence.
+
+- **Explains the difference:** Compare two to four words, and it tells you when to use each one and what sets it apart. The explanation appears automatically.
+- **Picks the right word:** Type the sentence or situation you have in mind, and it chooses the best of the words you are comparing and tells you why.
+- **Starts from the dictionary:** It is given the definitions and examples from the dictionaries on your Mac, which stay on screen so you can check them.
+- **Stays on your Mac:** The model runs on the device. Your words and sentences are not sent to an AI server, and there is no account, API key, or fee.
+- **Goes into your word list:** Save a comparison, and the explanation is saved with it as a note.
+
+Explanations are in English or Korean, following the app's language.
+
+**Requirements:** macOS 26 or later, a Mac with Apple silicon (M1 or later), and Apple Intelligence turned on. Without it, everything else still works.
+
+**Keep in mind:** The AI can be wrong, and it always picks one of your words even if none of them fits. Check the definitions too.
 
 ## Install
 
@@ -24,7 +40,6 @@ This repository contains no dictionary content. macDIC reads the dictionaries on
 
 - **Quick Search:** Press your shortcut and start typing. Meanings appear as you type, in English or Korean. Press Enter to see the full meaning and examples, ⌘Enter to save the word, or ⌥Enter to compare it.
 - **Look Up & Compare:** Enter up to four words separated by commas to see meanings, examples, and synonyms side by side. Enter a Korean word to compare the English words that match it.
-- **Differences:** The Apple AI built into your Mac explains how the words differ and picks the one that fits your sentence. It can be wrong, so check the definitions too. This needs macOS 26 or later, a Mac with Apple silicon (M1 or later), and Apple Intelligence turned on. Without Apple Intelligence, everything else still works.
 - **Word List:** Save meanings, examples, and notes, and export them as CSV. Deleted words can be restored from the Trash. You can group words by language in Settings.
 - **iCloud Sync:** Your word list is kept in sync, through your own iCloud Drive, on Macs with the same Apple Account. It is on from the first launch, and you can turn it off in Settings to keep words only on this Mac. A new Mac also starts with your language, shortcut, and dictionary choices. You can use a Dropbox folder instead.
 - **Shortcut:** Choose your own keys to show or hide the app. None is set at first. Quick Search opens with your Mac's English keyboard, and your original keyboard returns when it closes. You can pick another keyboard or turn this off.

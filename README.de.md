@@ -2,9 +2,25 @@
 
 [English](README.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [Español](README.es.md) · [Français](README.fr.md) · **Deutsch**
 
-Englische Wörter nachschlagen, vergleichen und sammeln – mit den in macOS integrierten Lexika. Vor allem für koreanische Muttersprachler gedacht, die Englisch lernen.
+Englische Wörter nachschlagen, vergleichen und sammeln – mit den in macOS integrierten Lexika. Vor allem für koreanische Muttersprachler gedacht, die Englisch lernen. Die in deinem Mac integrierte Apple-KI erklärt, worin sich ähnliche Wörter unterscheiden, und wählt das Wort, das in deinen Satz passt.
 
 macDIC ist eine eigenständige **Menüleisten-App**, die keine weitere Software benötigt. Sie läuft ab macOS 14 (KI-Erklärungen ab macOS 26) und ist auf Koreanisch und Englisch verfügbar.
+
+## Apple-KI
+
+macDIC nutzt das in deinem Mac integrierte KI-Modell von Apple, auf dem auch Apple Intelligence beruht.
+
+- **Erklärt die Unterschiede:** Vergleiche zwei bis vier Wörter, und die KI sagt dir, wann man welches verwendet und was es von den anderen unterscheidet. Die Erklärung erscheint automatisch.
+- **Wählt das passende Wort:** Gib den Satz oder die Situation ein, um die es dir geht. Die KI wählt das beste der verglichenen Wörter und begründet die Wahl.
+- **Stützt sich auf das Wörterbuch:** Sie erhält die Definitionen und Beispiele aus den Lexika auf deinem Mac. Diese bleiben sichtbar, damit du sie prüfen kannst.
+- **Bleibt auf deinem Mac:** Das Modell läuft auf dem Gerät. Deine Wörter und Sätze werden an keinen KI-Server gesendet, und du brauchst weder Account noch API-Schlüssel und zahlst nichts.
+- **Landet in der Vokabelliste:** Wenn du einen Vergleich sicherst, wird die Erklärung als Notiz mitgesichert.
+
+Die Erklärungen erscheinen je nach Sprache der App auf Koreanisch oder Englisch.
+
+**Voraussetzungen:** macOS 26 oder neuer, ein Mac mit Apple Chip (M1 oder neuer) und aktiviertes Apple Intelligence. Ohne funktioniert alles andere trotzdem.
+
+**Beachte:** Die KI kann sich irren und wählt immer eines deiner Wörter, auch wenn keines passt. Prüfe also auch die Definitionen.
 
 ## Installation
 
@@ -24,7 +40,6 @@ Dieses Repository enthält keine Wörterbuchinhalte. macDIC liest die Lexika auf
 
 - **Schnellsuche:** Drücke deinen Kurzbefehl und tippe los. Die Bedeutungen erscheinen sofort, auf Englisch oder Koreanisch. Mit der Eingabetaste siehst du die vollständige Bedeutung mit Beispielen, mit ⌘Eingabe sicherst du das Wort und mit ⌥Eingabe vergleichst du es.
 - **Nachschlagen und vergleichen:** Gib bis zu vier Wörter durch Kommas getrennt ein, um Bedeutungen, Beispiele und Synonyme nebeneinander zu sehen. Bei einem koreanischen Wort werden die passenden englischen Wörter verglichen.
-- **Unterschiede:** Die in deinem Mac integrierte Apple-KI erklärt die Unterschiede und wählt das Wort, das in deinen Satz passt. Sie antwortet auf Koreanisch oder Englisch und kann sich irren, prüfe also auch die Definitionen. Nötig sind macOS 26 oder neuer, ein Mac mit Apple Chip (M1 oder neuer) und aktiviertes Apple Intelligence. Ohne Apple Intelligence funktioniert alles andere trotzdem.
 - **Vokabelliste:** Sichere Bedeutungen, Beispiele und Notizen und exportiere sie als CSV. Gelöschte Wörter lassen sich aus dem Papierkorb zurückholen. In den Einstellungen kannst du die Wörter nach Sprache gruppieren.
 - **iCloud-Sync:** Hält die Vokabelliste über dein eigenes iCloud Drive auf allen Macs mit demselben Apple Account synchron. Ab dem ersten Start eingeschaltet. In den Einstellungen kannst du es ausschalten, dann bleiben die Wörter nur auf diesem Mac. Ein neuer Mac übernimmt auch Sprache, Kurzbefehl und Wörterbuchauswahl. Stattdessen geht auch ein Dropbox-Ordner.
 - **Kurzbefehl:** Lege selbst fest, mit welchen Tasten die App ein- und ausgeblendet wird. Anfangs ist keiner gesetzt. Die Schnellsuche öffnet sich mit der englischen Tastatur deines Mac, beim Schließen kehrt die vorherige zurück. Du kannst eine andere Tastatur wählen oder das abschalten.
