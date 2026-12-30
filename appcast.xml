@@ -5,15 +5,15 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         <title>macDIC</title>
         <sparkle:bundleIdentifier>com.beret21.macdic</sparkle:bundleIdentifier>
         <item>
-            <title>0.4.47</title>
-            <pubDate>Wed, 30 Dec 2026 09:48:04 +0900</pubDate>
-            <sparkle:version>0.4.47</sparkle:version>
-            <sparkle:shortVersionString>0.4.47</sparkle:shortVersionString>
+            <title>0.4.50</title>
+            <pubDate>Wed, 30 Dec 2026 16:15:35 +0900</pubDate>
+            <sparkle:version>0.4.50</sparkle:version>
+            <sparkle:shortVersionString>0.4.50</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <enclosure url="https://github.com/gncpro/macDIC/releases/download/v0.4.47/macDIC-0.4.47.zip" length="2953383" type="application/octet-stream" sparkle:edSignature="PDE6UID8K+OMfMnU6RPVLz4ffD2BLcbIoEhwK1gUM5XSbdtyN4ouNvwM1OsYfU7DS4ggckFZIEmuq/3MYFusCQ=="></enclosure>
+            <enclosure url="https://github.com/gncpro/macDIC/releases/download/v0.4.50/macDIC-0.4.50.zip" length="2955476" type="application/octet-stream" sparkle:edSignature="l/7ccodBbIyQE1UsYZrgDGpViHup3nwXlUhUEe5FGyjMfxeN4PjGnZLzUn1GbUtz4dJz/Z9+EIbG/Azt7L3iBg=="></enclosure>
         </item>
     </channel>
 </rss><!-- sparkle-signatures:
-edSignature: 5bxZROFXZDDYqYNQVs20xpy37RPQt3quf9sWI28Q/tc7aTCUcsuT2BPsC3fMiKvsDk1qoghm6ZRdqCfu2LKjAA==
+edSignature: 92gKWjKbOA6g149ldJGst3mLOrTTucs7J4oq/aumeLuJ/k4vVlxvHvLpwOYK2JbKbQviwKsgNR88PRr7MmZLBg==
 length: 1122
 -->
