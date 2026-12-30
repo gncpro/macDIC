@@ -5,12 +5,24 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         <title>macDIC</title>
         <sparkle:bundleIdentifier>com.beret21.macdic</sparkle:bundleIdentifier>
         <item>
-            <title>0.4.53</title>
-            <pubDate>Wed, 30 Dec 2026 18:07:54 +0900</pubDate>
-            <sparkle:version>0.4.53</sparkle:version>
-            <sparkle:shortVersionString>0.4.53</sparkle:shortVersionString>
+            <title>0.4.54</title>
+            <pubDate>Thu, 31 Dec 2026 00:49:09 +0900</pubDate>
+            <sparkle:version>0.4.54</sparkle:version>
+            <sparkle:shortVersionString>0.4.54</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <description sparkle:format="markdown"><![CDATA[## 0.4.53
+            <description sparkle:format="markdown"><![CDATA[## 0.4.54
+
+### English
+
+- **Listen to words:** Press ⌘L or click Listen to hear a word in American English. Words with two pronunciations, such as lead and record, follow the dictionary.
+- **Choose a language and voice:** In Settings, under Listen, choose one language to hear (English, Korean, Japanese or French) and its voice. You can also follow the macOS system voice.
+
+### 한국어
+
+- **발음 듣기:** ⌘L이나 「듣기」를 누르면 단어를 미국 영어로 읽어 줍니다. lead나 record처럼 발음이 둘인 단어는 사전의 발음대로 읽습니다.
+- **언어와 음성 고르기:** 설정의 「발음 듣기」에서 읽을 언어 하나(영어, 한국어, 일본어, 프랑스어)와 음성을 고릅니다. macOS의 시스템 음성을 따르게 할 수도 있습니다.
+
+## 0.4.53
 
 ### English
 
@@ -34,23 +46,11 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
 - **새 메뉴 막대 아이콘:** 메뉴 막대와 검색창에 색이 있는 macDIC 책갈피 아이콘이 나옵니다. 평범한 책 모양 대신 쓰여 앱을 바로 찾을 수 있습니다.
 - **정확해진 Apple AI 안내:** macOS 27에서는 Apple Intelligence를 켜는 곳을 시스템 설정의 새 이름인 「Siri」로 안내합니다.
 
-## 0.4.47
-
-### English
-
-- **Apple AI status:** Settings and the first-launch screen now show whether Apple AI explanations are available on your Mac and, if not, why.
-- **Turning it on:** If Apple Intelligence is off, a button opens System Settings. Once it is on and ready, the explanation appears by itself.
-
-### 한국어
-
-- **Apple AI 상태:** 이 Mac에서 Apple AI 설명을 쓸 수 있는지, 쓸 수 없다면 왜 그런지 설정과 첫 실행 화면에서 볼 수 있습니다.
-- **켜기:** Apple Intelligence가 꺼져 있으면 단추를 눌러 시스템 설정을 바로 열 수 있습니다. 켜고 준비가 끝나면 설명이 자동으로 나옵니다.
-
 ]]></description>
-            <enclosure url="https://github.com/gncpro/macDIC/releases/download/v0.4.53/macDIC-0.4.53.zip" length="3035661" type="application/octet-stream" sparkle:edSignature="Oxm/MQLKXrt+cxJDU1goMNyO4He7+FgAvNT3i17MJomNVido+S9ujB5QZH32pfi3PbOY/H/jMX4mbOeu/Xx3AQ=="></enclosure>
+            <enclosure url="https://github.com/gncpro/macDIC/releases/download/v0.4.54/macDIC-0.4.54.zip" length="3237842" type="application/octet-stream" sparkle:edSignature="wzskhVXHJTYoLm4aWfr5WmEA1Zm3np5Z2yVGKoUzSrKe6thNfgCPnzglc2XqPmp6XymQzj5aLusqvkxWakIaBw=="></enclosure>
         </item>
     </channel>
 </rss><!-- sparkle-signatures:
-edSignature: 2arjHitQbSRg66FlFkAHjkbjRIskYFuY1hEEJjyvXt8i+J+tSZfQEvgRqD4cJ9OTSCCPu+6v8DSB0l7/EzQ6CQ==
-length: 3317
+edSignature: 9U+roCw59CUZpRsyYjpU8GkgP+A4NVUyUObAfbRDPq/rqZ3VqOgYU6fzPaPCvU26wKUj5jOmMg+ANCQxjZ2qCg==
+length: 3451
 -->
