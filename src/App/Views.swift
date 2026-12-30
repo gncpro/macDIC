@@ -56,7 +56,7 @@ struct RootView: View {
     }
 }
 
-/// 시스템 설정의 「Apple Intelligence 및 Siri」를 연다. 그 화면이 없으면 시스템 설정만 연다.
+/// 시스템 설정의 「Siri」(macOS 26에서는 「Apple Intelligence 및 Siri」)를 연다. 그 화면이 없으면 시스템 설정만 연다.
 @MainActor func openAISettings() {
     if NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Siri-Settings.extension")!) { return }
     if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.systempreferences") { NSWorkspace.shared.openApplication(at: app, configuration: .init()) }
@@ -430,7 +430,7 @@ struct SettingsView: View {
                     if model.hasImported { Label(loc("다른 Mac에서 쓰던 설정을 가져왔습니다."), systemImage: "checkmark.circle.fill") }
                     Label(model.blocked?.text ?? loc("Apple AI가 단어의 차이를 설명합니다."), systemImage: model.blocked == nil ? "checkmark.circle.fill" : "info.circle")
                     Label(loc("검색창을 여는 단축키를 정하세요."), systemImage: hotKeys.current == nil ? "arrow.down.circle" : "checkmark.circle.fill").fontWeight(.semibold)
-                    Text(hotKeys.current.map { loc("이제 어디서든 %@를 누르면 검색창이 열립니다.", $0.label) } ?? loc("↩를 누른 다음 쓰고 싶은 키를 누르세요. 단축키가 없어도 메뉴 막대의 책 아이콘으로 쓸 수 있습니다.")).font(.caption).foregroundStyle(.secondary)
+                    Text(hotKeys.current.map { loc("이제 어디서든 %@를 누르면 검색창이 열립니다.", $0.label) } ?? loc("↩를 누른 다음 쓰고 싶은 키를 누르세요. 단축키가 없어도 메뉴 막대의 macDIC 아이콘으로 쓸 수 있습니다.")).font(.caption).foregroundStyle(.secondary)
                 }
             }
             Section(loc("빠른 검색")) {

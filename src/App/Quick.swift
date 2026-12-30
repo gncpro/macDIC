@@ -356,7 +356,7 @@ struct QuickView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                Image(systemName: "character.book.closed").font(.title2).foregroundStyle(.secondary)
+                Image(nsImage: Icon.search)
                 QuickField(model: model, placeholder: loc("영어나 한국어 단어")).frame(height: 34)
                 if keyboard.canSwitch, let id = keyboard.active { switcher(id) }
             }

@@ -11,7 +11,9 @@ enum Explainer {
         var text: String {
             switch self {
             case .oldSystem: loc("차이 설명은 macOS 26 이상에서 쓸 수 있습니다.")
-            case .off: loc("시스템 설정에서 Apple Intelligence를 켜면 차이 설명을 볼 수 있습니다.")
+            case .off:   // macOS 27부터는 설정 이름이 「Siri」이다.
+                if #available(macOS 27, *) { loc("시스템 설정의 「Siri」에서 Apple Intelligence를 켜면 차이 설명을 볼 수 있습니다.") }
+                else { loc("시스템 설정의 「Apple Intelligence 및 Siri」에서 Apple Intelligence를 켜면 차이 설명을 볼 수 있습니다.") }
             case .notReady: loc("Apple AI 모델을 준비하는 중입니다. 준비가 끝나면 설명이 자동으로 나옵니다.")
             case .language: loc("이 Mac의 Apple AI가 이 언어를 지원하지 않습니다.")
             case .unsupported: loc("이 Mac에서는 Apple AI를 쓸 수 없습니다.")

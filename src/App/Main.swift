@@ -81,7 +81,8 @@ import SwiftUI
 
     /// 이름을 주지 않으면 평소 아이콘. 새 버전이 있으면 내려받기 모양으로 바꿔 조용히 알린다.
     private func setIcon(_ name: String? = nil) {
-        status.button?.image = NSImage(systemSymbolName: name ?? (model.updates.found == nil ? "character.book.closed" : "arrow.down.circle"), accessibilityDescription: "macDIC")
+        let symbol = name ?? (model.updates.found == nil ? nil : "arrow.down.circle")
+        status.button?.image = symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: "macDIC") } ?? Icon.menuBar
     }
 
     /// 창을 열지 않고 저장했을 때 메뉴 막대 아이콘으로 알린다.
