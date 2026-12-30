@@ -16,6 +16,8 @@ import SwiftUI
     private let model = AppModel(folder: AppDelegate.dataFolder, drive: ProcessInfo.processInfo.environment["MACDIC_DATA"] == nil ? WordShare.iCloudDrive : nil)
     private let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private var window: NSWindow?
+    private var placed: NSRect?   // 검색창 자리에 맞춰 연 큰 창의 위치
+    private var moved: Any?
     private var isWaitingFront = false   // 앱이 앞으로 나오기를 기다리는 중
     private let log = Logger(subsystem: "com.beret21.macdic", category: "window")
     private lazy var quick: QuickPanel = {
@@ -148,6 +150,7 @@ import SwiftUI
 
     /// 창을 닫고 쓰던 앱으로 돌아간다. 숨기기만 하면 다음에 검색창을 열 때 이 창도 함께 나온다.
     private func closeWindow() {
+        keepPlace()
         window?.orderOut(nil)
         NSApp.hide(nil)
     }
@@ -156,6 +159,7 @@ import SwiftUI
     private func goBack() {
         guard model.isFromQuick else { closeWindow(); return }
         model.isFromQuick = false
+        keepPlace()
         quick.resume()   // 검색창을 먼저 띄워야 창이 하나도 없는 순간이 생기지 않는다.
         window?.orderOut(nil)
     }
@@ -188,10 +192,14 @@ import SwiftUI
             w.contentMinSize = NSSize(width: 560, height: 420)
             w.isReleasedWhenClosed = false
             w.collectionBehavior = [.moveToActiveSpace]
-            w.center()
-            w.setFrameAutosaveName("main")
+            w.setFrameAutosaveName("main")   // 크기를 기억한다. 자리는 아래에서 검색창에 맞춘다.
             window = w
+            moved = NotificationCenter.default.addObserver(forName: NSWindow.didMoveNotification, object: w, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { if NSEvent.pressedMouseButtons & 1 != 0 { self?.keepPlace() } }   // 끌어서 옮긴 경우만
+            }
         }
+        if !fromQuick, window?.isVisible != true { quick.goHome() }
+        if fromQuick || window?.isVisible != true { placeAtQuick() }
         if isFront { takeFocus(); return }
         // 창은 다른 앱 위에 보이게만 해 두고, 앱이 앞으로 나온 다음에 쓰는 창으로 지정한다.
         // 먼저 지정하면 앞으로 나온 뒤에도 신호등 단추가 꺼진 채로 남는다.
@@ -200,6 +208,22 @@ import SwiftUI
         window?.orderFrontRegardless()
         askFront()
         checkFocus()
+    }
+
+    /// 큰 창을 검색창이 있던 모니터의 같은 자리에 둔다. 크기는 쓰던 그대로다.
+    private func placeAtQuick() {
+        let spot = NSPoint(x: quick.frame.midX, y: quick.frame.maxY - 40)   // 목록이 길어도 달라지지 않는 입력칸 자리
+        guard let window, !window.styleMask.contains(.fullScreen), let area = NSScreen.screens.first(where: { $0.frame.contains(spot) })?.visibleFrame else { return }
+        window.setFrame(QuickPanel.windowFrame(size: window.frame.size, for: quick.frame, in: area), display: true)
+        placed = window.frame
+    }
+
+    /// 큰 창을 옮겼으면 검색창도 같은 자리로 옮기고 기억한다. 크기만 바꾼 것은 옮긴 것으로 보지 않는다.
+    private func keepPlace() {
+        guard let window, let placed, !window.inLiveResize, !window.styleMask.contains(.fullScreen), QuickPanel.isMoved(placed, window.frame), let screen = window.screen,
+              NSScreen.screens.contains(where: { $0.frame.intersects(placed) }) else { return }   // 모니터가 빠져 macOS가 옮긴 창은 기억하지 않는다.
+        self.placed = window.frame
+        quick.follow(window.frame, on: screen)
     }
 
     /// 시스템이 보기에 이 앱이 맨 앞인지. NSApp.isActive는 검색창만 떠 있어도 true가 되므로 믿을 수 없다.

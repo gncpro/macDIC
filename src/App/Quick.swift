@@ -152,8 +152,8 @@ final class QuickPanel: NSPanel {
         model.close = { [weak self] in self?.dismiss() }
         moved = NotificationCenter.default.addObserver(forName: NSWindow.didMoveNotification, object: self, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self, NSEvent.pressedMouseButtons & 1 != 0, let area = self.screen?.visibleFrame else { return }   // 끌어서 옮긴 경우만
-                self.rememberPlace(in: area)
+                guard let self, NSEvent.pressedMouseButtons & 1 != 0, let screen = self.screen else { return }   // 끌어서 옮긴 경우만
+                self.rememberPlace(in: screen.visibleFrame, on: screen)
             }
         }
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
@@ -181,8 +181,7 @@ final class QuickPanel: NSPanel {
     func toggle() {
         if isVisible { dismiss(); return }
         if NSApp.isHidden { NSApp.unhideWithoutActivation() }
-        let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
-        if let screen { place(in: screen.visibleFrame) }
+        goHome()
         model.leaveActions()
         makeKeyAndOrderFront(nil)
         model.search()   // 사전 선택이 바뀌었을 수 있으므로 다시 찾는다.
@@ -205,6 +204,18 @@ final class QuickPanel: NSPanel {
         if let field = contentView?.firstField { makeFirstResponder(field) }
     }
 
+    /// 기억한 모니터의 기억한 자리로 간다. 옮긴 적이 없거나 그 모니터가 연결되어 있지 않으면 주 모니터에 연다.
+    func goHome() {
+        let id = UserDefaults.standard.string(forKey: Self.screenKey)
+        if let screen = NSScreen.screens.first(where: { Self.id(of: $0) == id }) ?? NSScreen.screens.first { place(in: screen.visibleFrame) }   // 첫 번째가 주 모니터
+    }
+
+    /// 모니터를 다시 연결해도 바뀌지 않는 이름
+    static func id(of screen: NSScreen) -> String? {
+        guard let n = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? UInt32, let uuid = CGDisplayCreateUUIDFromDisplayID(n)?.takeRetainedValue() else { return nil }
+        return CFUUIDCreateString(nil, uuid) as String?
+    }
+
     /// 화면 위쪽에 두고, 화면 아래까지 들어가는 만큼만 목록을 늘린다. 입력칸, 안내 줄, 그림자 자리는 뺀다.
     func place(in area: NSRect) {
         let spot = UserDefaults.standard.array(forKey: Self.placeKey) as? [Double] ?? [0.5, 0.08]
@@ -213,6 +224,28 @@ final class QuickPanel: NSPanel {
         let top = area.maxY - area.height * min(max(spot[1], 0), 0.6)
         setFrameOrigin(NSPoint(x: x - frame.width / 2, y: top - frame.height))
         fitList(in: area)
+    }
+
+    private static let shadow: CGFloat = 16   // 검색창 위쪽의 투명한 그림자 자리
+
+    /// 큰 창이 이 검색창 자리에 열릴 위치. 가운데와 위쪽을 맞추고, 화면을 벗어나면 안으로 들인다.
+    static func windowFrame(size: NSSize, for quick: NSRect, in area: NSRect) -> NSRect {
+        let (w, h) = (min(size.width, area.width), min(size.height, area.height))
+        return NSRect(x: min(max(quick.midX - w / 2, area.minX), area.maxX - w).rounded(), y: min(max(quick.maxY - shadow - h, area.minY), area.maxY - h).rounded(), width: w, height: h)
+    }
+
+    /// 창을 옮겼는지. 크기만 바꾸면 맞은편 변은 제자리에 남는다.
+    static func isMoved(_ a: NSRect, _ b: NSRect) -> Bool {
+        (a.minX != b.minX && a.maxX != b.maxX) || (a.minY != b.minY && a.maxY != b.maxY)
+    }
+
+    /// 큰 창을 옮기면 검색창도 그 자리로 옮기고 기억한다.
+    func follow(_ window: NSRect, on screen: NSScreen) {
+        let area = screen.visibleFrame
+        let x = min(max(window.midX, area.minX + frame.width / 2), max(area.maxX - frame.width / 2, area.minX + frame.width / 2))
+        let top = min(max(window.maxY + Self.shadow, area.maxY - area.height * 0.6), area.maxY)
+        setFrameOrigin(NSPoint(x: x - frame.width / 2, y: top - frame.height))
+        rememberPlace(in: area, on: screen)
     }
 
     /// ⌘ 단축키. 앱이 앞에 있지 않으면 performKeyEquivalent까지 오지 않으므로, 앱에 들어온 키를 먼저 살펴 직접 처리한다.
@@ -251,14 +284,15 @@ final class QuickPanel: NSPanel {
         if event.type == .leftMouseDown, isHandle(event.locationInWindow) { performDrag(with: event) } else { super.sendEvent(event) }
     }
 
-    /// 옮긴 자리를 화면 크기에 대한 비율로 기억해, 다른 화면에서도 비슷한 자리에 연다.
-    func rememberPlace(in area: NSRect) {
+    /// 옮긴 모니터와 자리를 기억한다. 자리는 화면 크기에 대한 비율이라 다른 모니터에서도 비슷한 곳에 열린다.
+    func rememberPlace(in area: NSRect, on screen: NSScreen? = nil) {
+        UserDefaults.standard.set(screen.flatMap(Self.id), forKey: Self.screenKey)
         let spot = [(frame.midX - area.minX) / area.width, (area.maxY - frame.maxY) / area.height]
         UserDefaults.standard.set(spot.map(Double.init), forKey: Self.placeKey)
         fitList(in: area)
     }
     private func fitList(in area: NSRect) { model.maxList = max(frame.maxY - area.minY - 146, 200) }
-    private static let placeKey = "quickPlace"
+    private static let placeKey = "quickPlace", screenKey = "quickScreen"
     private static let digits: [UInt16] = [18, 19, 20, 21, 23, 22, 26, 28, 25]   // 자판의 1~9 자리
 }
 

@@ -7,9 +7,11 @@ struct Note: Codable, Identifiable, Equatable {
     var createdAt = Note.stamp(), updatedAt = Note.stamp()
     var savedCount = 1          // 같은 단어를 다시 저장한 횟수. 자주 잊는 단어를 알 수 있다.
     var origins: [String: String]? = nil   // 철자만으로는 영어와 구별되지 않는 단어(소문자)의 언어: ["pain": "fr"]
+    var savedAt: Date? = nil    // 마지막으로 저장한 때. 목록의 순서를 정한다. 이전 버전이 쓴 단어에는 없다.
     var trashedAt: Date? = nil  // 지운 단어도 파일에는 남겨 되돌릴 수 있게 한다.
 
     var languages: [String: Foreign] { (origins ?? [:]).compactMapValues(Foreign.init) }
+    var order: Date { savedAt ?? createdAt }
     var title: String { words.joined(separator: " ↔ ") }
 
     /// 파일에는 초까지만 적힌다. 고칠 때마다 1초 이상 뒤가 되게 해, 다른 Mac과 합칠 때 순서가 뒤바뀌지 않게 한다.
@@ -17,7 +19,7 @@ struct Note: Codable, Identifiable, Equatable {
 
     /// 같은 초에 고쳤으면 내용으로 정한다. 어느 Mac에서 비교해도 결과가 같아야 한다.
     func isNewer(than o: Note) -> Bool {
-        func key(_ n: Note) -> String { (n.words + [n.meaning, n.example, n.memo, n.trashedAt == nil ? "" : "trash"]).joined(separator: "\u{1F}") }
+        func key(_ n: Note) -> String { (n.words + [n.meaning, n.example, n.memo, n.trashedAt == nil ? "" : "trash", String(n.order.timeIntervalSince1970), String(n.savedCount)]).joined(separator: "\u{1F}") }
         return updatedAt == o.updatedAt ? key(self) > key(o) : updatedAt > o.updatedAt
     }
 }
@@ -58,7 +60,7 @@ extension Foreign { var name: String { switch self { case .ja: loc("일본어");
         file = folder.appendingPathComponent("vocabulary.json")
         backups = folder.appendingPathComponent("Backups")
         guard FileManager.default.fileExists(atPath: file.path) else { return }
-        do { notes = try Self.decode(Data(contentsOf: file)) } catch {
+        do { notes = Self.sorted(try Self.decode(Data(contentsOf: file))) } catch {
             // 읽지 못한 파일을 덮어쓰면 단어장을 잃는다. 고칠 때까지 저장을 막는다.
             problem = loc("단어장 파일을 읽지 못해 저장을 멈췄습니다. 원본은 그대로 있습니다: %@", file.path)
         }
@@ -82,6 +84,7 @@ extension Foreign { var name: String { switch self { case .ja: loc("일본어");
             if note.memo.isEmpty { note.memo = memo }
         }
         if !origins.isEmpty { note.origins = origins.mapValues(\.rawValue) }
+        note.savedAt = Note.stamp(after: notes.first?.order ?? .distantPast)   // 같은 초에 여럿을 저장해도 순서가 남게 한다.
         notes.insert(note, at: 0)
         save()
         return note.id
@@ -114,7 +117,7 @@ extension Foreign { var name: String { switch self { case .ja: loc("일본어");
         let before = notes
         for r in others {
             guard let i = notes.firstIndex(where: { $0.id == r.id }) ?? notes.firstIndex(where: { Self.same($0.words, r.words) }) else {
-                notes.insert(r, at: notes.firstIndex { $0.createdAt < r.createdAt } ?? notes.endIndex)
+                notes.append(r)
                 continue
             }
             let l = notes[i], isNewer = r.isNewer(than: l)
@@ -124,11 +127,13 @@ extension Foreign { var name: String { switch self { case .ja: loc("일본어");
             let old = isNewer ? l : r
             new.id = [l.id, r.id].min { $0.uuidString < $1.uuidString }!
             (new.createdAt, new.savedCount) = (min(l.createdAt, r.createdAt), max(l.savedCount, r.savedCount))
+            if l.savedAt != nil || r.savedAt != nil { new.savedAt = max(l.order, r.order) }
             if new.meaning.isEmpty { new.meaning = old.meaning }
             if new.example.isEmpty { new.example = old.example }
             if old.memo.contains(new.memo) { new.memo = old.memo } else if !new.memo.contains(old.memo) { new.memo += "\n" + old.memo }
             notes[i] = new
         }
+        notes = Self.sorted(notes)
         if notes != before { save() }
     }
 
@@ -159,6 +164,8 @@ extension Foreign { var name: String { switch self { case .ja: loc("일본어");
         } catch { problem = loc("단어장을 저장하지 못했습니다: %@", error.localizedDescription) }
     }
 
+    /// 나중에 저장한 단어가 위로. 단어에 적힌 값만으로 정해 어느 Mac에서나 같은 순서가 되게 한다.
+    private static func sorted(_ notes: [Note]) -> [Note] { notes.sorted { ($0.order, $0.id.uuidString) > ($1.order, $1.id.uuidString) } }
     private static func same(_ a: [String], _ b: [String]) -> Bool { Set(a.map { $0.lowercased() }) == Set(b.map { $0.lowercased() }) }
     nonisolated static func encode(_ notes: [Note]) throws -> Data { try encoder.encode(notes) }
     nonisolated static func decode(_ data: Data) throws -> [Note] { try decoder.decode([Note].self, from: data) }

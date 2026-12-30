@@ -108,6 +108,14 @@ func check(_ ok: Bool, _ name: String) { print(ok ? "통과" : "실패", name); 
     check(b.trashed.map(\.words) == [["beta"]] && view(a) == view(b), "휴지통으로 옮긴 것도 전해짐")
     let files = try FileManager.default.contentsOfDirectory(at: cloud.appendingPathComponent("macDIC"), includingPropertiesForKeys: nil)
     check(files.count == 2, "Mac마다 파일 하나")
+    // 순서: 나중에 저장한 단어가 위로 오고, 어느 Mac에서나 같다.
+    func list(_ n: Notebook) -> [String] { n.notes.map { $0.words.joined(separator: ",").lowercased() } }
+    check(list(a) == list(b), "두 Mac의 순서가 같음 \(list(a))")
+    b.add(words: ["alpha"], meaning: ""); syncAll(); check(list(a).first == "alpha" && list(a) == list(b), "한 Mac에서 다시 저장하면 두 Mac 모두 맨 위로 \(list(a)) \(list(b))")
+    var memoOnly = a.notes.last!; memoOnly.memo += " 고침"; a.update(memoOnly); syncAll(); check(list(a).last == memoOnly.words.joined(separator: ",").lowercased() && list(a) == list(b), "메모만 고치면 자리는 그대로")
+    let orderAfterReopen = Notebook(folder: dir.appendingPathComponent("A")); check(list(orderAfterReopen) == list(a), "다시 열어도 같은 순서")
+    let noSavedAt = try Notebook.decode(Data(#"[{"id":"00000000-0000-0000-0000-000000000001","words":["old"],"meaning":"","example":"","memo":"","createdAt":"2026-12-27T00:00:00Z","updatedAt":"2026-12-27T00:00:00Z","savedCount":1}]"#.utf8))
+    check(noSavedAt.first?.savedAt == nil && noSavedAt.first?.order == noSavedAt.first?.createdAt, "이전 버전의 단어도 읽고, 저장한 날짜로 순서를 정함")
     // 두 Mac에서 아무렇게나 고치고 옮겨도 끝에는 늘 같아야 한다.
     var isSame = true
     for round in 0..<12 {
@@ -116,7 +124,7 @@ func check(_ ok: Bool, _ name: String) { print(ok ? "통과" : "실패", name); 
             if var x = n.notes.randomElement() { x.memo += "+\(name)\(round)"; n.update(x) }
             if let x = n.notes.randomElement() { n.setTrashed(x.id, Bool.random()) }
         }
-        syncAll(); if view(a) != view(b) || Set(a.notes.map { $0.words[0].lowercased() }).count != a.notes.count { isSame = false }
+        syncAll(); if view(a) != view(b) || list(a) != list(b) || Set(a.notes.map { $0.words[0].lowercased() }).count != a.notes.count { isSame = false }
     }
     check(isSame, "12번 무작위로 고쳐도 늘 같아지고 단어가 겹치지 않음 (\(a.notes.count)개)")
     func stamps() throws -> [Date] { try files.map { try FileManager.default.attributesOfItem(atPath: $0.path)[.modificationDate] as! Date } }
