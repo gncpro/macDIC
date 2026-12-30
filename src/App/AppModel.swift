@@ -110,6 +110,7 @@ final class Lookup: @unchecked Sendable {
     @Published private(set) var ai = AI.none
     @Published private(set) var blocked: Explainer.Blocked?   // Apple AI를 쓸 수 없는 까닭. 쓸 수 있으면 nil
     var checkAI: () -> Explainer.Blocked? = { Explainer.blocked }
+    var suggestAI: @Sendable (_ query: String, _ meaning: String, _ example: String) async throws -> [String] = { try await Explainer.suggest($0, meaning: $1, example: $2) }
     @Published private(set) var selection: Selection
     @Published private(set) var dictionaries: [Dict] = []   // 사전 앱에서 체크했고 이 Mac에 내려받은 사전
     @Published var selectedNote: UUID?
@@ -151,7 +152,7 @@ final class Lookup: @unchecked Sendable {
     }
 
     /// 설정의 정보 묶음을 연다.
-    func openAbout() { tab = .settings; settingsStart = "license" }
+    func openAbout() { tab = .settings; settingsStart = "changes" }
 
     func search() {
         let words = wordsToCompare(input)

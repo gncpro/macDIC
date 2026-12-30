@@ -180,6 +180,13 @@
 "보기" = "View";
 "정보" = "About";
 "macDIC 정보" = "About macDIC";
+"AI 추천" = "AI Ideas";
+"AI가 영어 표현을 찾는 중…" = "AI is looking for English words…";
+"AI가 알맞은 표현을 찾지 못했습니다" = "AI found no suitable words";
+"사전에 없는 표현" = "Not in the dictionaries";
+"‘%@’에 맞춘 표현" = "Fits “%@”";
+"‘%@’의 관련 단어" = "Related to “%@”";
+"바뀐 점" = "What's New";
 "macDIC 라이선스 (MIT)" = "macDIC license (MIT)";
 "자동 업데이트에 쓰는 Sparkle의 라이선스" = "License for Sparkle, used for automatic updates";
 "접기" = "Hide";

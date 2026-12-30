@@ -381,7 +381,7 @@ struct SettingsView: View {
         ids += model.dictionaries.map { "dict-" + $0.id }
         ids += model.has(koID) ? choices.map { "also-" + $0.rawValue } : []
         ids += ["finder", "split"] + (share.isCloud ? [] : ["share"]) + ["login", "update", "autoCheck"]
-        return ids + (autoCheck ? ["autoInstall"] : []) + ["license", "sparkle", "tabs"]
+        return ids + (autoCheck ? ["autoInstall"] : []) + ["changes", "license", "sparkle", "tabs"]
     }
 
     /// 사전 앱에서 체크해 둔 사전으로 찾을 수 있는 언어
@@ -408,12 +408,12 @@ struct SettingsView: View {
 
     /// 메뉴의 정보로 열었을 때. 화면 밖의 항목은 가까이 가야 만들어지므로, 초점이 놓일 때까지 잠깐씩 다시 옮긴다.
     private func showAbout(_ scroll: ScrollViewProxy, tries: Int = 20) {
-        guard model.settingsStart == "license" else { return }
+        guard model.settingsStart == "changes" else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + (tries == 20 ? 0 : 0.05)) {
-            guard model.settingsStart == "license", model.tab == .settings else { return }
-            withAnimation { scroll.scrollTo("license", anchor: .center) }
-            if stop.wrappedValue == "license" || tries == 0 { return }
-            stop.wrappedValue = "license"
+            guard model.settingsStart == "changes", model.tab == .settings else { return }
+            withAnimation { scroll.scrollTo("changes", anchor: .center) }
+            if stop.wrappedValue == "changes" || tries == 0 { return }
+            stop.wrappedValue = "changes"
             showAbout(scroll, tries: tries - 1)
         }
     }
@@ -520,8 +520,9 @@ struct SettingsView: View {
             Section(loc("정보")) {
                 LabeledContent("macDIC " + Updates.version) { Text(Bundle.main.object(forInfoDictionaryKey: "NSHumanReadableCopyright") as? String ?? "") }
                 Text(loc("무료 오픈소스입니다. MIT 라이선스에 따라 누구나 쓰고, 고치고, 다시 배포할 수 있습니다. 사전 내용의 권리는 각 출판사에 있으며, macDIC은 Apple이나 사전 출판사와 관계가 없습니다.")).font(.caption).foregroundStyle(.secondary)
-                terms("license", loc("macDIC 라이선스 (MIT)"), "LICENSE")
-                terms("sparkle", loc("자동 업데이트에 쓰는 Sparkle의 라이선스"), "Sparkle-LICENSE")
+                reader("changes", loc("바뀐 점")) { changes }
+                reader("license", loc("macDIC 라이선스 (MIT)")) { Text(License.text("LICENSE")).font(.caption) }
+                reader("sparkle", loc("자동 업데이트에 쓰는 Sparkle의 라이선스")) { Text(License.text("Sparkle-LICENSE")).font(.caption) }
             }
         }
         .formStyle(.grouped)
@@ -536,15 +537,26 @@ struct SettingsView: View {
         }
     }
 
-    /// 앱에 들어 있는 라이선스를 그 자리에서 펼친다. 펼친 동안에는 화살표로 글을 넘긴다.
-    @ViewBuilder private func terms(_ id: String, _ title: String, _ file: String) -> some View {
+    private var changes: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(ReleaseNotes.versions(language: Language.code), id: \.version) { v in
+                Text(v.version).fontWeight(.semibold).padding(.top, 4)
+                ForEach(v.items, id: \.self) { item in
+                    HStack(alignment: .firstTextBaseline, spacing: 6) { Text(verbatim: "•"); Text((try? AttributedString(markdown: item)) ?? AttributedString(item)) }
+                }
+            }
+        }
+    }
+
+    /// 앱에 들어 있는 긴 글을 그 자리에서 펼친다. 펼친 동안에는 화살표로 글을 넘긴다.
+    @ViewBuilder private func reader(_ id: String, _ title: String, @ViewBuilder _ text: () -> some View) -> some View {
         let isOpen = reading == id, toggle = { stop.wrappedValue = id; reading = isOpen ? nil : id }
         LabeledContent(title) {
             if isOpen { Text(loc("↑↓ 넘기기")).font(.caption) }
             Button(isOpen ? loc("접기") : loc("보기"), action: toggle)
                 .stop(id, stop, move: isOpen ? { by in NSApp.windows.lazy.compactMap { $0 as? PanelWindow }.first?.scrollPage(CGFloat(by) * 0.4) } : nil, action: toggle)
         }
-        if isOpen { Text(License.text(file)).font(.caption).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
+        if isOpen { text().textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
     }
 
     private func setCloud(_ on: Bool) { Task { await share.setCloud(on) } }

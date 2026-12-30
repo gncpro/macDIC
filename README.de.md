@@ -16,6 +16,7 @@ macDIC nutzt das in deinem Mac integrierte KI-Modell von Apple, auf dem auch App
 
 - **Erklärt die Unterschiede:** Vergleiche zwei bis vier Wörter, und die KI sagt dir, wann man welches verwendet und was es von den anderen unterscheidet. Die Erklärung erscheint automatisch.
 - **Wählt das passende Wort:** Gib den Satz oder die Situation ein, um die es dir geht. Die KI wählt das beste der verglichenen Wörter und begründet die Wahl.
+- **Schlägt englische Wörter vor:** Wenn die Lexika für ein koreanisches Wort wie 완성도 keine englische Entsprechung haben, schlägt die KI in der Schnellsuche welche vor. Bei anderen koreanischen Wörtern drückst du ⌘I. Die Vorschläge sind mit „AI“ gekennzeichnet. Sie können falsch sein, also prüfe die jeweils angezeigte Bedeutung.
 - **Stützt sich auf das Wörterbuch:** Sie erhält die Definitionen und Beispiele aus den Lexika auf deinem Mac. Diese bleiben sichtbar, damit du sie prüfen kannst.
 - **Bleibt auf deinem Mac:** Das Modell läuft auf dem Gerät. Deine Wörter und Sätze werden an keinen KI-Server gesendet, und du brauchst weder Account noch API-Schlüssel und zahlst nichts.
 - **Landet in der Vokabelliste:** Wenn du einen Vergleich sicherst, wird die Erklärung als Notiz mitgesichert.

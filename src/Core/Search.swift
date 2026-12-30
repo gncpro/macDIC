@@ -2,7 +2,7 @@ import Foundation
 
 /// 검색 결과 한 줄
 struct Row: Identifiable {
-    enum Kind { case sense, korean, suggested, single, guess, back }   // 뜻, 한→영 후보, 추천 단어, 낱말로 찾기, 철자 추천, 돌아가기
+    enum Kind { case sense, korean, suggested, single, guess, back, ai, related }   // 뜻, 한→영 후보, 추천 단어, 낱말로 찾기, 철자 추천, 돌아가기, AI 추천, 어미를 뗀 말의 후보
     let id = UUID()
     let kind: Kind, word: String      // word: 다시 찾거나 자동완성할 단어
     var source: String? = nil         // 사전 ID
@@ -11,6 +11,8 @@ struct Row: Identifiable {
     var compare: [String] = []
     var more: [String] = []           // 펼쳤을 때 보여 줄 예문, 어법, 사전 이름
     var language: Foreign? = nil      // 영어가 아닌 언어의 목록에서 나온 말
+
+    func with(_ kind: Kind) -> Row { Row(kind: kind, word: word, source: source, title: title, detail: detail, copy: copy, saving: saving, compare: compare, more: more, language: language) }
 }
 
 /// 어떤 결과를 어떤 순서로 보여 줄지 정한다.
@@ -75,6 +77,45 @@ struct Search {
                 return Row(kind: .korean, word: f.word, source: l.id, title: f.word + (f.reading.isEmpty ? "" : " (\(f.reading))"), detail: note(through), copy: f.word,
                            saving: ([f.reading, "\(query) (\(through))"].filter { !$0.isEmpty }.joined(separator: "\n"), ""), compare: [f.word] + words.filter { $0 != f.word }.prefix(2), language: l)
             }
+        }
+    }
+
+    /// AI에 함께 알려 줄 국어사전의 풀이와 예문. 소리만 같은 말이 여럿이면 어느 뜻인지 알 수 없으므로 주지 않는다.
+    func context(of query: String) -> (meaning: String, example: String) {
+        let same = dicts.isAvailable(korID) ? dicts.entries(korID, query).filter { key($0.title) == key(query) } : []
+        guard same.count == 1, let s = same[0].senses.first else { return ("", "") }
+        return (plain(s.meaning), s.example)
+    }
+
+    /// AI가 낸 말을 사전으로 확인한 줄. 사전에 있는 단어를 앞에 두고, 어느 사전에도 없는 낱말은 지어낸 것일 수 있어 뺀다.
+    func suggestions(_ words: [String], for query: String, phrase note: String) -> [Row] {
+        var seen = Set<String>(), checked: [Row] = [], phrases: [Row] = []
+        for w in words.map({ $0.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters)) }) {
+            let n = w.split(separator: " ").count
+            guard (1...5).contains(n), !isHangul(w), w.range(of: "[A-Za-z]", options: .regularExpression) != nil, seen.insert(w.lowercased()).inserted else { continue }
+            // 뿌듯하다 → content: 명사 「내용」이 아니라 형용사 「만족한」의 뜻을 보인다.
+            let senses = sources.contains(koID) ? dicts.entries(koID, w, findPhrase: false).flatMap(\.senses) : [], fit = senses.filter { $0.pos.contains("형용사") || $0.pos.contains("동사") }
+            let ko = (query.hasSuffix("다") && !fit.isEmpty ? fit : senses).map { plain($0.meaning) }.filter { !$0.isEmpty }
+            let en = english.flatMap { dicts.entries($0, w, findPhrase: false).flatMap(\.senses).first }.map { ($0.pos.isEmpty ? "" : "[\($0.pos)] ") + $0.meaning } ?? ""
+            let meaning = ko.first { $0.contains(query) } ?? ko.first ?? "", isKnown = !meaning.isEmpty || !en.isEmpty
+            guard isKnown || n > 1 else { continue }
+            let row = Row(kind: .ai, word: w, title: w + (meaning.isEmpty ? "" : "  —  " + meaning), detail: isKnown ? en : note, copy: w, saving: ([meaning, en].filter { !$0.isEmpty }.joined(separator: "\n"), ""))
+            if isKnown { checked.append(row) } else { phrases.append(row) }
+        }
+        var rows = Array((checked + phrases).prefix(6))
+        let all = rows.map(\.word)
+        for i in rows.indices { rows[i].compare = [all[i]] + all.filter { $0 != all[i] }.prefix(2) }
+        return rows
+    }
+
+    /// AI를 쓸 수 없을 때: 완성도 → 완성처럼 뒤에 붙은 말을 떼고 찾는다. 「화」는 고도화 → 고도처럼 뜻이 달라져 떼지 않는다.
+    func related(_ query: String, note: (String) -> String) -> [Row] {
+        guard query.count > 2, sources.contains(koID), let last = query.last, "도성감력률율".contains(last) else { return [] }
+        let base = String(query.dropLast())
+        return korean(base).prefix(5).map { r in
+            var r = r.with(.related)
+            r.detail = [note(base), r.detail].filter { !$0.isEmpty }.joined(separator: "   ·   ")
+            return r
         }
     }
 

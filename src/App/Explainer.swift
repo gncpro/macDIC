@@ -92,6 +92,27 @@ enum Explainer {
         }
     }
 
+    /// 우리말에 맞는 영어 표현. 맞는지는 부르는 쪽에서 사전으로 확인한다.
+    /// 안전 필터가 멀쩡한 국어사전 풀이를 거부하기도 하므로(완성도), 예문이 있으면 예문을, 없으면 풀이를 주고, 그래도 거부하면 단어만으로 다시 묻는다.
+    static func suggest(_ query: String, meaning: String, example: String) async throws -> [String] {
+        #if canImport(FoundationModels) && arch(arm64)
+        guard #available(macOS 26, *) else { return [] }
+        let hint = !example.isEmpty ? "\nUsed as in: \(example.prefix(100))" : !meaning.isEmpty ? "\nKorean dictionary: \(meaning.prefix(150))" : ""
+        let asks = hint.isEmpty ? [""] : [hint, ""]
+        for (i, a) in asks.enumerated() {
+            do { return try await LanguageModelSession(instructions: suggesting).respond(to: "Korean: \(query)" + a, generating: Equivalents.self, options: GenerationOptions(sampling: .greedy, maximumResponseTokens: 160)).content.words } catch {
+                try Task.checkCancellation()
+                if i == asks.count - 1 { throw error }
+            }
+        }
+        #endif
+        return []
+    }
+    private static let suggesting = """
+        You are a professional Korean-English translator. A Korean learner of English cannot recall the English for a Korean expression. \
+        Give the English that native speakers would actually use for it. Never repeat a word. The person's locale is ko_KR.
+        """
+
     #if canImport(FoundationModels) && arch(arm64)
     @available(macOS 26, *) private static var options: GenerationOptions { GenerationOptions(sampling: .greedy, maximumResponseTokens: 600) }
     /// 비교 중인 단어만 답할 수 있게 실행할 때 만드는 답의 틀
@@ -160,6 +181,10 @@ enum Explainer {
 
 #if canImport(FoundationModels) && arch(arm64)
 // 답할 언어로 쓴 안내가 있어야 설명이 안정적이라 언어별로 따로 둔다.
+@available(macOS 26, *) @Generable struct Equivalents {
+    @Guide(description: "Different natural English equivalents, the most common first", .minimumCount(5), .maximumCount(7)) var words: [String]
+}
+
 @available(macOS 26, *) @Generable struct KoreanUsages {
     @Generable struct Word {
         @Guide(description: "The English word being explained, copied exactly") var word: String

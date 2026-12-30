@@ -16,6 +16,7 @@ macDIC uses the Apple AI model built into your Mac, the one behind Apple Intelli
 
 - **Explains the difference:** Compare two to four words, and it tells you when to use each one and what sets it apart. The explanation appears automatically.
 - **Picks the right word:** Type the sentence or situation you have in mind, and it chooses the best of the words you are comparing and tells you why.
+- **Suggests English for Korean words:** If the dictionaries have no English for a Korean word, such as 완성도, it suggests some in Quick Search. For other Korean words, press ⌘I. Suggestions are marked “AI”. They can be wrong, so check the meaning shown with each one.
 - **Starts from the dictionary:** It is given the definitions and examples from the dictionaries on your Mac, which stay on screen so you can check them.
 - **Stays on your Mac:** The model runs on the device. Your words and sentences are not sent to an AI server, and there is no account, API key, or fee.
 - **Goes into your word list:** Save a comparison, and the explanation is saved with it as a note.

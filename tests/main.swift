@@ -275,6 +275,19 @@ func check(_ ok: Bool, _ name: String) { print(ok ? "통과" : "실패", name); 
     let bare = code.split(separator: "\n").filter { !$0.contains(/^\s*\/\//) }.map { $0.replacing(/loc\("(?:[^"\\]|\\.)*"/, with: "").replacing(/\s\/\/ .*$/, with: "") }
         .filter { $0.contains(/"[^"]*[가-힣][^"]*"/) && !$0.contains("isSensitive") && !$0.contains("예: ") && !$0.contains("case .ko:") && !$0.contains("@Guide(") && !$0.contains("(\"한\", .blue)") && !$0.contains("\"ko\": \"한\"") }
     check(bare.isEmpty, "번역 없이 쓴 한글 없음 \(bare)")
+    // 업데이트 창에 보일 바뀐 점: 쓰는 언어로, 설치된 버전보다 새로운 것만
+    let notes = NSAttributedString(string: "0.4.51\nEnglish\n• New A\n한국어\n• 새 가\n0.4.50\nEnglish\n• New B\n한국어\n• 새 나\n0.4.9\nEnglish\n• Old\n한국어\n• 옛것\n")
+    func shown(_ from: String, _ language: String) -> [String]? { ReleaseNotes.trimmed(notes, after: from, language: language)?.string.split(separator: "\n").map(String.init) }
+    check(shown("0.4.50", "ko") == ["0.4.51", "• 새 가"] && shown("0.4.50", "en") == ["0.4.51", "• New A"], "바뀐 점: 쓰는 언어로 새 버전만")
+    check(shown("0.4.9", "ko") == ["0.4.51", "• 새 가", "0.4.50", "• 새 나"], "건너뛴 버전도 모두, 0.4.9는 0.4.50보다 이전")
+    check(shown("0.4.51", "ko") == nil && ReleaseNotes.trimmed(NSAttributedString(string: "Bug fixes"), after: "0.4.50", language: "ko") == nil, "고를 것이 없으면 원래 글 그대로")
+    let parts = ReleaseNotes.versions(in: "# Changelog\n\n## 0.4.52\n\n### English\n\n- **A:** new\n- B\n\n### 한국어\n\n- **가:** 새것\n\n## 0.4.50\n\n### English\n\n- Only English\n", language: "ko")
+    check(parts.map(\.version) == ["0.4.52"] && parts[0].items == ["**가:** 새것"], "정보 화면의 바뀐 점: 쓰는 언어의 내용이 있는 버전만")
+    let log = try String(contentsOfFile: "CHANGELOG.md", encoding: .utf8), version = try String(contentsOfFile: "app/Info.plist", encoding: .utf8).firstMatch(of: /CFBundleShortVersionString<\/key>\s*<string>([^<]+)/).map { String($0.1) } ?? ""
+    for l in ["en", "ko"] {
+        let all = ReleaseNotes.versions(in: log, language: l)
+        check(all.count <= 3 && all.first?.version == version && all[0].items.count <= 3 && all[0].items.allSatisfy { $0.count <= 200 }, "CHANGELOG(\(l)): 지금 버전 \(version)이 맨 앞, 최근 세 버전, 짧은 글 \(all.map { "\($0.version) \($0.items.count)줄" })")
+    }
 }
 
 try MainActor.assumeIsolated(run)

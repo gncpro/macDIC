@@ -16,6 +16,7 @@ macDIC utilise le modèle d'IA d'Apple intégré à votre Mac, celui d'Apple Int
 
 - **Explique les différences :** comparez de deux à quatre mots, et l'IA indique quand employer chacun et ce qui le distingue des autres. L'explication s'affiche automatiquement.
 - **Choisit le bon mot :** décrivez la phrase ou la situation que vous avez en tête, et l'IA retient le meilleur des mots comparés en expliquant pourquoi.
+- **Suggère des mots anglais :** si les dictionnaires ne donnent pas d'équivalent anglais pour un mot coréen, comme 완성도, l'IA en suggère dans la recherche rapide. Pour les autres mots coréens, appuyez sur ⌘I. Les suggestions portent la mention « AI ». Elles peuvent être fausses : vérifiez le sens affiché avec chacune.
 - **S'appuie sur le dictionnaire :** l'IA reçoit les définitions et les exemples des dictionnaires de votre Mac, qui restent affichés pour que vous puissiez vérifier.
 - **Reste sur votre Mac :** le modèle fonctionne sur l'appareil. Vos mots et vos phrases ne sont pas envoyés à un serveur d'IA, et il ne faut ni compte, ni clé d'API, ni paiement.
 - **S'ajoute à votre carnet :** lorsque vous enregistrez une comparaison, l'explication est conservée avec elle sous forme de note.

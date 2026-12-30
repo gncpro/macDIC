@@ -19,6 +19,10 @@ import SwiftUI
     private var back: (query: String, words: [String])?   // 방금 본 한→영 목록
     private var picked: (word: String, language: Foreign)?   // 다른 언어의 줄에서 골라 채운 단어
     private var searchedWith: [String] = []
+    enum Asking { case no, soon, now }   // soon: 입력이 멈추기를 기다리는 중
+    @Published private(set) var asking = Asking.no
+    @Published private(set) var canUseAI = false
+    private var query = "", suggested: [String: [Row]] = [:]   // 한 번 받은 AI 추천은 다시 묻지 않는다.
     private var settings: [String] { app.selection.ids.sorted() + [Language.code] + app.languages.map(\.rawValue) }
 
     init(app: AppModel) { self.app = app }
@@ -30,8 +34,11 @@ import SwiftUI
 
     func search() {
         work?.cancel()
+        asking = .no
+        if searchedWith != settings { suggested = [:] }
         searchedWith = settings
         let query = text.trimmingCharacters(in: .whitespacesAndNewlines).precomposedStringWithCanonicalMapping
+        self.query = query
         guard !query.isEmpty else { (rows, selected, isEmptyResult) = ([], 0, false); return }
         work = Task {
             // 빠르게 입력하는 동안에는 마지막 글자까지 기다린다.
@@ -48,16 +55,94 @@ import SwiftUI
             let words = found.filter { $0.kind == .korean }.map { $0.word.lowercased() }
             if !words.isEmpty { self.back = (query, words) }
             (rows, selected, isEmptyResult, expanded) = (found, 0, found.isEmpty, false)
+            guard isHangul(query) else { return }
+            canUseAI = app.checkAI() == nil
+            // 한영사전에 없는 말이면 AI가 찾는다. 있는 말은 틀린 답이 섞이지 않게 사용자가 고를 때만 찾는다.
+            if let known = suggested[query] { show(known, first: !words.isEmpty) } else if words.isEmpty, Self.canAsk(query) { await fill(query); return }
             let languages = app.languages
-            guard !languages.isEmpty, isHangul(query) else { return }
+            guard !languages.isEmpty else { return }
             let more = await app.lookup.run { d in Search(dicts: d, sources: selection.usable(in: d)).foreign(query, languages) { loc("영어를 거쳐 찾음: %@", $0) } } ?? []
             guard !Task.isCancelled, !more.isEmpty else { return }
             // 첫 화면에 여러 언어가 함께 보이게 영어 다섯 줄(두 언어를 더하면 세 줄) 뒤에 넣는다. 그사이 고른 줄과 펼친 상태는 그대로 둔다.
-            let at = min(languages.count > 1 ? 3 : 5, rows.prefix { $0.kind == .korean }.count), (now, open) = (selected, expanded)
-            rows.insert(contentsOf: more, at: at)
-            if now >= at, now > 0 { selected = now + more.count; expanded = open }
-            self.back = (query, words + more.map { $0.word.lowercased() })
+            let start = rows.prefix { $0.kind == .ai }.count
+            insert(more, at: start + min(languages.count > 1 ? 3 : 5, rows.dropFirst(start).prefix { $0.kind == .korean }.count))
         }
+    }
+
+    /// 고른 줄과 펼친 상태를 그대로 둔 채 줄을 더한다.
+    private func insert(_ more: [Row], at: Int) {
+        let (now, open) = (selected, expanded)
+        rows.insert(contentsOf: more, at: at)
+        if now >= at, now > 0 { selected = now + more.count; expanded = open }
+        isEmptyResult = rows.isEmpty
+        back = (query, (back?.query == query ? back!.words : []) + more.map { $0.word.lowercased() })
+    }
+
+    // MARK: AI 추천
+
+    /// 한 글자이거나 아직 조합 중인 말, 여러 단어를 비교하는 입력은 묻지 않는다.
+    static func canAsk(_ query: String) -> Bool {
+        (2...40).contains(query.count) && isHangul(query) && query.range(of: "[ㄱ-ㅎㅏ-ㅣ]", options: .regularExpression) == nil && wordsToCompare(query).count == 1
+    }
+    var canSuggest: Bool { canUseAI && asking == .no && Self.canAsk(query) && !rows.contains { $0.kind == .ai } }
+
+    /// 한영사전에 없는 말. AI를 쓸 수 없거나 답이 없으면 어미를 뗀 말로 찾는다.
+    private func fill(_ query: String) async {
+        if canUseAI {
+            asking = .soon
+            try? await Task.sleep(for: .milliseconds(600))
+            guard !Task.isCancelled else { return }
+            let found = await ask(query)
+            guard !Task.isCancelled else { return }
+            if !found.isEmpty { show(found, first: false); return }
+        }
+        let selection = app.selection
+        let more = await app.lookup.run { d in Search(dicts: d, sources: selection.usable(in: d)).related(query) { loc("‘%@’의 관련 단어", $0) } } ?? []
+        if !Task.isCancelled, !more.isEmpty { insert(more, at: rows.prefix { $0.kind == .sense }.count) }
+    }
+
+    /// 사용자가 AI 추천을 골랐을 때. 바로 보이게 맨 위에 둔다.
+    func suggest() {
+        guard canSuggest else { return }
+        let query = query
+        action = nil
+        work?.cancel()
+        work = Task {
+            let found = await ask(query)
+            guard !Task.isCancelled else { return }
+            if found.isEmpty { tell(loc("AI가 알맞은 표현을 찾지 못했습니다")) } else { show(found, first: true) }
+        }
+    }
+
+    private func ask(_ query: String) async -> [Row] {
+        asking = .now
+        let selection = app.selection
+        let context = await app.lookup.run { d in Search(dicts: d, sources: selection.usable(in: d)).context(of: query) } ?? (meaning: "", example: "")
+        let words = Task.isCancelled ? [] : await answer(query, context.meaning, context.example)
+        guard !Task.isCancelled else { return [] }
+        let note = context.example.isEmpty ? loc("사전에 없는 표현") : loc("‘%@’에 맞춘 표현", context.example.trimmingCharacters(in: .punctuationCharacters))
+        let found = await app.lookup.run { d in Search(dicts: d, sources: selection.usable(in: d)).suggestions(words, for: query, phrase: note) } ?? []
+        guard !Task.isCancelled else { return [] }
+        asking = .no
+        if !found.isEmpty { suggested[query] = found }
+        return found
+    }
+
+    var patience = Duration.seconds(8)
+    /// AI의 답. 거부하거나 너무 오래 걸리면 빈 목록
+    private func answer(_ query: String, _ meaning: String, _ example: String) async -> [String] {
+        let suggest = app.suggestAI, patience = patience
+        return await withTaskGroup(of: [String].self) { group in
+            group.addTask { (try? await suggest(query, meaning, example)) ?? [] }
+            group.addTask { try? await Task.sleep(for: patience); return [] }
+            defer { group.cancelAll() }
+            return await group.next() ?? []
+        }
+    }
+
+    private func show(_ found: [Row], first: Bool) {
+        insert(found, at: first ? 0 : rows.prefix { $0.kind == .sense }.count)
+        if first { (selected, expanded) = (0, false) }
     }
 
     func move(_ by: Int) { if !rows.isEmpty { selected = min(max(selected + by, 0), rows.count - 1) } }
@@ -73,6 +158,7 @@ import SwiftUI
         let r = current
         return (r?.saving == nil ? [] : [Action(title: loc("저장"), key: "⌘↩", run: save)])
             + (r == nil ? [] : [Action(title: loc("비교·AI 설명"), key: "⌥↩", run: compare)])
+            + (canSuggest ? [Action(title: loc("AI 추천"), key: "⌘I", run: suggest)] : [])
             + (r?.copy.isEmpty == false ? [Action(title: loc("복사"), key: "⌘C", run: copy)] : [])
             + [Action(title: loc("단어장"), key: "", run: { [weak self] in self?.onOpen(.notebook) }), Action(title: loc("설정"), key: "", run: { [weak self] in self?.onOpen(.settings) })]
     }
@@ -100,7 +186,10 @@ import SwiftUI
     func save() {
         guard let r = current, let s = r.saving else { return }
         if app.notebook.add(words: [r.word], meaning: s.meaning, example: s.example, origins: origins(of: r)) != nil { app.onSaved() }
-        let text = app.notebook.problem ?? loc("‘%@’ 단어장에 저장했습니다", r.word)
+        tell(app.notebook.problem ?? loc("‘%@’ 단어장에 저장했습니다", r.word))
+    }
+
+    private func tell(_ text: String) {
         notice = text
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in if self?.notice == text { self?.notice = "" } }
     }
@@ -114,7 +203,9 @@ import SwiftUI
         let typed = wordsToCompare(text)
         // 우리말을 찾고 바로 누르면 우리말을 그대로 넘겨, 비교 창에서 영어 후보를 고를 수 있게 한다.
         let asIs = typed.count > 1 || (selected == 0 && current?.kind == .korean)
-        guard let words = asIs ? typed : current?.compare, !words.isEmpty else { return }
+        // 한영사전에 없는 말의 국어 뜻을 고른 채 누르면 AI가 찾은 영어 표현을 비교한다.
+        let fromAI = current?.kind == .sense && isHangul(current?.word ?? "") ? rows.first { $0.kind == .ai || $0.kind == .related }?.compare : nil
+        guard let words = asIs ? typed : fromAI ?? current?.compare, !words.isEmpty else { return }
         app.compare(words, adding: true, origins: asIs ? [:] : current.map(origins) ?? [:])
         app.keyboard.isHandedOver = true
         onOpen(.compare)
@@ -259,6 +350,7 @@ final class QuickPanel: NSPanel {
             if event.keyCode == 36 || event.keyCode == 76 { commit(); model.save(); return true }
             if let n = Self.digits.firstIndex(of: event.keyCode) { model.choose(n); return true }
             if event.keyCode == 40 { commit(); model.app.keyboard.next(); return true }   // ⌘K
+            if event.keyCode == 34 { commit(); model.suggest(); return true }   // ⌘I
             if event.keyCode == 8, (firstResponder as? NSTextView)?.selectedRange().length ?? 0 == 0 { model.copy(); return true }
         }
         let edit: [UInt16: Selector] = [0: #selector(NSText.selectAll), 7: #selector(NSText.cut), 8: #selector(NSText.copy(_:)), 9: #selector(NSText.paste), 6: Selector(("undo:"))]
@@ -378,10 +470,11 @@ struct QuickView: View {
                     .onChange(of: model.selected) { scroll.scrollTo(model.selected) }
                     .onChange(of: model.expanded) { scroll.scrollTo(model.selected) }
                 }
-            } else if model.isEmptyResult {
+            } else if model.isEmptyResult, model.asking == .no {
                 Divider()
                 Text(app.lookup.isAvailable ? loc("찾는 단어가 없습니다. 철자를 확인하세요.") : loc("이 macOS 버전에서는 기본 사전을 조회할 수 없습니다.")).foregroundStyle(.secondary).padding(14)
             }
+            if model.asking == .now || model.asking == .soon && model.isEmptyResult { Divider(); waiting }
             if !model.rows.isEmpty || model.action != nil { Divider(); bar }
         }
         .background { RoundedRectangle(cornerRadius: 16).fill(Color(nsColor: .windowBackgroundColor)).shadow(color: .black.opacity(0.3), radius: 14, y: 6) }
@@ -390,6 +483,10 @@ struct QuickView: View {
         .fixedSize(horizontal: false, vertical: true)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { model.onResize($0) }
         .frame(width: QuickPanel.width).frame(maxHeight: .infinity, alignment: .top)
+    }
+
+    private var waiting: some View {
+        HStack(spacing: 8) { ProgressView().controlSize(.small); Text(loc("AI가 영어 표현을 찾는 중…")).foregroundStyle(.secondary) }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18).padding(.vertical, 10)
     }
 
     /// 지금 키보드를 보여 주고, 누르면 다음 키보드로 바꾼다.
@@ -438,10 +535,11 @@ struct QuickRow: View {
     let row: Row, number: Int, on: Bool, expanded: Bool, saved: Bool
 
     private var label: String {
-        switch row.kind { case .suggested: loc("추천 단어"); case .single: loc("낱말로 찾기"); case .guess: loc("혹시 이 단어인가요?"); default: "" }
+        switch row.kind { case .suggested: loc("추천 단어"); case .single: loc("낱말로 찾기"); case .guess: loc("혹시 이 단어인가요?"); case .ai: loc("AI 추천"); default: "" }
     }
     private var badge: (text: String, color: Color) {
-        switch row.source.map({ Style.of($0).badge }) {
+        if row.kind == .ai { return ("AI", .pink) }
+        return switch row.source.map({ Style.of($0).badge }) {
         case .koreanEnglish: ("한", .blue)
         case .american: ("EN", .red)
         case .british: ("UK", .indigo)

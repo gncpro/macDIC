@@ -16,6 +16,7 @@ macDIC usa el modelo de IA de Apple incluido en tu Mac, el mismo que emplea Appl
 
 - **Explica las diferencias:** compara de dos a cuatro palabras y te dirá cuándo se usa cada una y qué la distingue de las demás. La explicación aparece automáticamente.
 - **Elige la palabra adecuada:** escribe la frase o la situación que tienes en mente y elegirá la mejor de las palabras que estás comparando, con el motivo.
+- **Sugiere palabras inglesas:** si los diccionarios no dan una traducción inglesa de una palabra coreana, como 완성도, sugiere algunas en la búsqueda rápida. Para las demás palabras coreanas, pulsa ⌘I. Las sugerencias llevan la marca «AI». Pueden contener errores, así que comprueba el significado que aparece con cada una.
 - **Parte del diccionario:** recibe las definiciones y los ejemplos de los diccionarios de tu Mac, que siguen a la vista para que puedas comprobarlos.
 - **Todo queda en tu Mac:** el modelo funciona en el propio dispositivo. Tus palabras y frases no se envían a ningún servidor de IA, y no hace falta cuenta, clave de API ni pago.
 - **Se guarda en tu vocabulario:** al guardar una comparación, la explicación se guarda con ella como nota.

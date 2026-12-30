@@ -38,7 +38,13 @@ fetch_sparkle() {
   tar -xf "$tmp/sparkle.tar.xz" -C "$sparkle"
 }
 
+# 바뀐 점은 CHANGELOG.md에 버전마다 영어와 한국어로 적는다. changes <버전> : 그 버전의 내용만
+changes() { awk -v v="## $1" '$0 ~ /^## / { on = ($0 == v); next } on' CHANGELOG.md }
+
 if [[ "$what" == release ]]; then
+  for language in English 한국어; do
+    changes "$version" | awk -v l="### $language" '/^### / { on = ($0 == l); next } on && /^- / { found = 1 } END { exit !found }' || { echo "CHANGELOG.md에 $version 의 바뀐 점($language)을 먼저 적으세요."; exit 1 }
+  done
   profile="${action:-notary}" action=""
   [[ -n "$identity" ]] || { echo "Developer ID Application 인증서가 필요합니다."; exit 1 }
   xcrun notarytool history --keychain-profile "$profile" >/dev/null || {
@@ -50,7 +56,7 @@ fi
 
 if [[ "$what" == test ]]; then
   tmp=$(mktemp -d)
-  swiftc -enable-bare-slash-regex -target "$(uname -m)-apple-macosx14.0" src/Core/*.swift src/App/Notebook.swift src/App/HotKey.swift src/App/Language.swift src/App/Keyboard.swift src/App/Share.swift src/App/KeyStops.swift tests/main.swift -o "$tmp/test"
+  swiftc -enable-bare-slash-regex -target "$(uname -m)-apple-macosx14.0" src/Core/*.swift src/App/Notebook.swift src/App/HotKey.swift src/App/Language.swift src/App/Keyboard.swift src/App/Share.swift src/App/KeyStops.swift src/App/ReleaseNotes.swift tests/main.swift -o "$tmp/test"
   "$tmp/test"; exit
 fi
 
@@ -66,7 +72,7 @@ if [[ "$what" == (app|release) ]]; then
   mkdir "$work/unused"
   mv "$framework/XPCServices" "$work/unused/link"
   mv "$framework/Versions/B/XPCServices" "$work/unused/"
-  cp LICENSE.txt "$bundle/Contents/Resources/"
+  cp LICENSE.txt CHANGELOG.md "$bundle/Contents/Resources/"
   cp "$sparkle/LICENSE" "$bundle/Contents/Resources/Sparkle-LICENSE.txt"
   cp -R app/ko.lproj app/en.lproj "$bundle/Contents/Resources/"
   cp app/Info.plist "$bundle/Contents/Info.plist"
@@ -110,9 +116,12 @@ if [[ "$what" == release ]]; then
   feed="$work/feed"; mkdir "$feed"
   ditto -c -k --sequesterRsrc --keepParent "$bundle" "$feed/macDIC-$version.zip"
   if [[ -f appcast.xml ]]; then cp appcast.xml "$feed/"; fi
-  "$sparkle/bin/generate_appcast" --maximum-deltas 0 --download-url-prefix "https://github.com/gncpro/macDIC/releases/download/v$version/" "$feed"
+  # 업데이트 창에 보일 바뀐 점. 몇 버전을 건너뛴 사람도 볼 수 있게, 그러나 길지 않게 최근 세 버전만 넣는다.
+  awk '/^## / { n++ } n > 0 && n <= 3' CHANGELOG.md > "$feed/macDIC-$version.md"
+  "$sparkle/bin/generate_appcast" --embed-release-notes --maximum-deltas 0 --download-url-prefix "https://github.com/gncpro/macDIC/releases/download/v$version/" "$feed"
   cp "$feed/macDIC-$version.zip" "$out/"
   cp "$feed/appcast.xml" appcast.xml
+  changes "$version" | awk '/^### English/ { next } /^### 한국어/ { print "---"; next } { print }' > "$out/notes.md"   # GitHub 릴리스 설명
   echo "배포 파일: $out"
   echo "GitHub 릴리스 v${version}에 앱 파일을 먼저 올린 뒤 appcast.xml을 올리세요. 순서가 바뀌면 업데이트가 실패합니다."
 fi

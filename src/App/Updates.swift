@@ -21,5 +21,9 @@ import Sparkle
         if !handleShowingUpdate { MainActor.assumeIsolated { set(version) } }
     }
     nonisolated func standardUserDriverDidReceiveUserAttention(forUpdate update: SUAppcastItem) { MainActor.assumeIsolated { set(nil) } }
+    /// 업데이트 창에는 쓰는 언어로, 지금 버전보다 새로운 내용만 보인다.
+    nonisolated func standardUserDriverWillShowReleaseNotesText(_ text: NSAttributedString, forUpdate update: SUAppcastItem, withBundleDisplayVersion installed: String, bundleVersion: String) -> NSAttributedString? {
+        ReleaseNotes.trimmed(text, after: installed, language: Language.code)
+    }
     nonisolated func standardUserDriverWillFinishUpdateSession() { MainActor.assumeIsolated { set(nil) } }
 }
