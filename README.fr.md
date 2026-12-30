@@ -4,6 +4,8 @@
 
 Cherchez, comparez et rassemblez des mots anglais grâce aux dictionnaires intégrés à macOS. L'outil s'adresse surtout aux Coréens qui apprennent l'anglais. L'IA d'Apple intégrée à votre Mac explique ce qui distingue les mots proches et choisit celui qui convient à votre phrase.
 
+<img src="docs/macdic-en.png" width="600" alt="Écrans de macDIC : chercher un mot, comparer des mots proches avec l’IA d’Apple et les enregistrer dans la liste">
+
 macDIC est une **app de barre des menus** autonome, qui ne nécessite aucun autre logiciel. Elle fonctionne sous macOS 14 ou ultérieur (26 ou ultérieur pour les explications par IA) et existe en coréen et en anglais.
 
 ## IA d'Apple

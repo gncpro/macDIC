@@ -4,6 +4,8 @@
 
 使用 macOS 內建的辭典查英文單字、比較相近的單字，並整理成單字本。主要為母語是韓語的英語學習者設計。Mac 內建的 Apple AI 會說明相近單字之間的差異，並選出適合你句子的單字。
 
+<img src="docs/macdic-en.png" width="600" alt="macDIC 畫面：查單字、用 Apple AI 比較相近的單字、單字本">
+
 macDIC 是一款可獨立使用的**選單列 App**，不需安裝其他軟體。需要 macOS 14 或以上版本（AI 說明需 26 或以上版本），介面語言為韓文和英文。
 
 ## Apple AI

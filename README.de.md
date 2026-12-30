@@ -4,6 +4,8 @@
 
 Englische Wörter nachschlagen, vergleichen und sammeln – mit den in macOS integrierten Lexika. Vor allem für koreanische Muttersprachler gedacht, die Englisch lernen. Die in deinem Mac integrierte Apple-KI erklärt, worin sich ähnliche Wörter unterscheiden, und wählt das Wort, das in deinen Satz passt.
 
+<img src="docs/macdic-en.png" width="600" alt="macDIC in drei Schritten: Wort nachschlagen, ähnliche Wörter mit der Apple-KI vergleichen und in der Vokabelliste sichern">
+
 macDIC ist eine eigenständige **Menüleisten-App**, die keine weitere Software benötigt. Sie läuft ab macOS 14 (KI-Erklärungen ab macOS 26) und ist auf Koreanisch und Englisch verfügbar.
 
 ## Apple-KI
