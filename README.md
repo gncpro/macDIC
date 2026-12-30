@@ -18,7 +18,7 @@ macDIC uses the Apple AI model built into your Mac, the one behind Apple Intelli
 
 Explanations are in English or Korean, following the app's language.
 
-**Requirements:** macOS 26 or later, a Mac with Apple silicon (M1 or later), and Apple Intelligence turned on. Without it, everything else still works.
+**Requirements:** macOS 26 or later, a Mac with Apple silicon (M1 or later), and Apple Intelligence turned on. Without it, everything else still works, and macDIC shows the reason in Settings.
 
 **Keep in mind:** The AI can be wrong, and it always picks one of your words even if none of them fits. Check the definitions too.
 

@@ -18,7 +18,7 @@ macDIC nutzt das in deinem Mac integrierte KI-Modell von Apple, auf dem auch App
 
 Die Erklärungen erscheinen je nach Sprache der App auf Koreanisch oder Englisch.
 
-**Voraussetzungen:** macOS 26 oder neuer, ein Mac mit Apple Chip (M1 oder neuer) und aktiviertes Apple Intelligence. Ohne funktioniert alles andere trotzdem.
+**Voraussetzungen:** macOS 26 oder neuer, ein Mac mit Apple Chip (M1 oder neuer) und aktiviertes Apple Intelligence. Ohne funktioniert alles andere trotzdem, und macDIC zeigt den Grund in den Einstellungen an.
 
 **Beachte:** Die KI kann sich irren und wählt immer eines deiner Wörter, auch wenn keines passt. Prüfe also auch die Definitionen.
 

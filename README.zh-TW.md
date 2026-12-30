@@ -18,7 +18,7 @@ macDIC 使用 Mac 內建的 Apple AI 模型，也就是 Apple Intelligence 所�
 
 說明使用 App 的介面語言（韓文或英文）。
 
-**使用條件：** macOS 26 或以上版本、搭載 Apple 晶片的 Mac（M1 或後續機型），並開啟 Apple Intelligence。不符合條件的 Mac 仍可使用其他所有功能。
+**使用條件：** macOS 26 或以上版本、搭載 Apple 晶片的 Mac（M1 或後續機型），並開啟 Apple Intelligence。不符合條件的 Mac 仍可使用其他所有功能，並可在 macDIC 的設定中查看原因。
 
 **請注意：** AI 說明可能有誤。即使沒有合適的單字，它也會選出一個，因此請同時參考辭典釋義。
 

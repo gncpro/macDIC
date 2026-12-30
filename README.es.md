@@ -18,7 +18,7 @@ macDIC usa el modelo de IA de Apple incluido en tu Mac, el mismo que emplea Appl
 
 Las explicaciones aparecen en coreano o en inglés, según el idioma de la app.
 
-**Requisitos:** macOS 26 o posterior, un Mac con chip de Apple (M1 o posterior) y Apple Intelligence activado. Sin ello, todo lo demás funciona igual.
+**Requisitos:** macOS 26 o posterior, un Mac con chip de Apple (M1 o posterior) y Apple Intelligence activado. Sin ello, todo lo demás funciona igual y macDIC muestra el motivo en los ajustes.
 
 **Ten en cuenta:** la IA puede equivocarse y siempre elige una de tus palabras, aunque ninguna encaje. Consulta también las definiciones.
 

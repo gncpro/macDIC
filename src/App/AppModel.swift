@@ -108,6 +108,8 @@ final class Lookup: @unchecked Sendable {
     @Published private(set) var result = Comparison()
     @Published private(set) var isSearching = false
     @Published private(set) var ai = AI.none
+    @Published private(set) var blocked: Explainer.Blocked?   // Apple AI를 쓸 수 없는 까닭. 쓸 수 있으면 nil
+    var checkAI: () -> Explainer.Blocked? = { Explainer.blocked }
     @Published private(set) var selection: Selection
     @Published private(set) var dictionaries: [Dict] = []   // 사전 앱에서 체크했고 이 Mac에 내려받은 사전
     @Published var selectedNote: UUID?
@@ -191,9 +193,18 @@ final class Lookup: @unchecked Sendable {
         if !keep.isEmpty { let w = work; Task { await w?.value; result.candidates = keep } }
     }
 
+    /// Apple AI를 쓸 수 있는지 다시 확인한다. 막혀서 안내만 보이던 비교는 풀리는 대로 설명을 만든다.
+    func refreshAI() {
+        let was = blocked, now = checkAI()
+        if was != now { blocked = now }
+        if let was, was != now, ai == .message(was.text) { explain() }
+    }
+
     func explain() {
         aiWork?.cancel()
-        if let reason = Explainer.unavailableReason { ai = .message(reason); return }
+        let now = checkAI()
+        if blocked != now { blocked = now }
+        if let now { ai = .message(now.text); return }
         let cards = result.cards, names = Language.code + ":" + cards.map { $0.title + ($0.language.map { "/\($0)" } ?? "") }.joined(separator: ","), situation = sentence.trimmingCharacters(in: .whitespacesAndNewlines)
         ai = .writing("")
         aiWork = Task {

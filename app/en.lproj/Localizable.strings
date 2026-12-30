@@ -61,8 +61,16 @@
 "차이 설명은 macOS 26 이상에서 쓸 수 있습니다." = "Explanations need macOS 26 or later.";
 "이 Mac의 Apple AI가 이 언어를 지원하지 않습니다." = "Apple AI on this Mac doesn't support this language.";
 "시스템 설정에서 Apple Intelligence를 켜면 차이 설명을 볼 수 있습니다." = "Turn on Apple Intelligence in System Settings to see explanations.";
-"Apple AI 모델을 준비하는 중입니다. 잠시 뒤 다시 시도하세요." = "The Apple AI model is getting ready. Try again in a moment.";
+"Apple AI 모델을 준비하는 중입니다. 준비가 끝나면 설명이 자동으로 나옵니다." = "The Apple AI model is getting ready. The explanation will appear automatically.";
 "이 Mac에서는 Apple AI를 쓸 수 없습니다." = "Apple AI isn't available on this Mac.";
+"시스템 설정 열기" = "Open System Settings";
+"차이 설명과 단어 추천" = "Explanations and word picks";
+"사용 가능" = "Available";
+"준비 중" = "Getting ready";
+"사용할 수 없음" = "Not available";
+"사전 뜻 비교와 단어장은 그대로 쓸 수 있습니다." = "You can still compare definitions and use your word list.";
+"단어를 비교하면 차이를 설명하고, 쓰려는 문장에 맞는 단어를 골라 줍니다. 이 Mac 안에서 동작합니다." = "Explains how the words you compare differ and picks the one that fits your sentence. Runs on this Mac.";
+"Apple AI가 단어의 차이를 설명합니다." = "Apple AI explains how words differ.";
 
 /* 단어장 */
 "단어, 뜻, 메모에서 찾기" = "Search words, meanings, and notes";

@@ -68,6 +68,7 @@ import SwiftUI
     func applicationDidBecomeActive(_ note: Notification) {
         if isWaitingFront, isFront { takeFocus() }
         model.share.schedule(after: 0)
+        model.refreshAI()
         Task { await model.refreshDictionaries() }
     }
     func applicationDidResignActive(_ note: Notification) { if !isWaitingFront { model.keyboard.end() } }

@@ -26,6 +26,14 @@ struct RootView: View {
         }
         .frame(minWidth: 560, minHeight: 420)
         .onAppear(perform: focusFirst)
+        .task {
+            // Apple AI가 막혀 있으면 창이 보이는 동안 계속 확인해, 켜거나 준비되는 대로 알린다.
+            model.refreshAI()
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(3))
+                if model.blocked != nil, NSApp.windows.contains(where: { $0 is PanelWindow && $0.occlusionState.contains(.visible) }) { model.refreshAI() }
+            }
+        }
         .onChange(of: model.focusRequest) { focusFirst() }
         .onChange(of: model.tab) { if stop != "tabs" { focusFirst() } }   // 화살표로 화면을 고르는 중이면 그 자리에 둔다.
         .onReceive(model.findKey) { if model.tab == .settings { model.tab = .compare } else { stop = model.tab == .compare ? "input" : "search" } }
@@ -48,6 +56,12 @@ struct RootView: View {
     }
 }
 
+/// 시스템 설정의 「Apple Intelligence 및 Siri」를 연다. 그 화면이 없으면 시스템 설정만 연다.
+@MainActor func openAISettings() {
+    if NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Siri-Settings.extension")!) { return }
+    if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.systempreferences") { NSWorkspace.shared.openApplication(at: app, configuration: .init()) }
+}
+
 // MARK: - 찾기·비교
 
 struct CompareView: View {
@@ -61,10 +75,11 @@ struct CompareView: View {
         var ids = ["input"]
         if cards.count > 1 { ids += model.sentence.isEmpty ? ["sentence"] : ["sentence", "ask"] }
         if !model.result.candidates.isEmpty { ids.append("candidates") }
-        if cards.count > 1 { ids.append("saveAll") }
+        if cards.count > 1 { ids += canTurnOnAI ? ["saveAll", "aiSettings"] : ["saveAll"] }
         for c in cards { ids.append("save-" + c.word); ids += c.sections.filter(\.isThesaurus).map { "syn-\(c.word)-\($0.id)" } }
         return ids + ["tabs"]
     }
+    private var canTurnOnAI: Bool { model.blocked == .off && model.ai == .message(Explainer.Blocked.off.text) }
 
     var body: some View {
         VStack(spacing: 8) {
@@ -127,7 +142,9 @@ struct CompareView: View {
             case .writing(let t), .done(let t):
                 Text(t.isEmpty ? loc("설명을 쓰는 중…") : t).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                 Text(loc("Apple AI가 사전 뜻을 바탕으로 쓴 설명입니다. 틀릴 수 있으니 아래 사전 뜻과 함께 보세요.")).font(.caption).foregroundStyle(.secondary)
-            case .message(let t): Text(t).foregroundStyle(.secondary)
+            case .message(let t):
+                Text(t).foregroundStyle(.secondary)
+                if canTurnOnAI { Button(loc("시스템 설정 열기"), action: openAISettings).stop("aiSettings", stop, action: openAISettings) }
             case .none: EmptyView()
             }
             if !model.result.toolkit.isEmpty {
@@ -360,7 +377,7 @@ struct SettingsView: View {
 
     private var order: [String] {
         var ids = hotKeys.current == nil ? ["hotkey"] : ["hotkey", "hotkeyClear"]
-        ids += ["cloud", "keyboard", "language"]
+        ids += ["cloud", "keyboard", "language"] + (model.blocked == .off ? ["aiSettings"] : [])
         ids += model.dictionaries.map { "dict-" + $0.id }
         ids += model.has(koID) ? choices.map { "also-" + $0.rawValue } : []
         ids += ["finder", "split"] + (share.isCloud ? [] : ["share"]) + ["login", "update", "autoCheck"]
@@ -411,6 +428,7 @@ struct SettingsView: View {
                     } else { Label(loc("이 Mac에 있는 사전 %d개를 켰습니다.", model.selection.ids.count), systemImage: "checkmark.circle.fill") }
                     if share.isCloud { Label(loc("iCloud 동기화를 켰습니다. 원하지 않으면 아래에서 끄세요."), systemImage: "checkmark.circle.fill") }
                     if model.hasImported { Label(loc("다른 Mac에서 쓰던 설정을 가져왔습니다."), systemImage: "checkmark.circle.fill") }
+                    Label(model.blocked?.text ?? loc("Apple AI가 단어의 차이를 설명합니다."), systemImage: model.blocked == nil ? "checkmark.circle.fill" : "info.circle")
                     Label(loc("검색창을 여는 단축키를 정하세요."), systemImage: hotKeys.current == nil ? "arrow.down.circle" : "checkmark.circle.fill").fontWeight(.semibold)
                     Text(hotKeys.current.map { loc("이제 어디서든 %@를 누르면 검색창이 열립니다.", $0.label) } ?? loc("↩를 누른 다음 쓰고 싶은 키를 누르세요. 단축키가 없어도 메뉴 막대의 책 아이콘으로 쓸 수 있습니다.")).font(.caption).foregroundStyle(.secondary)
                 }
@@ -437,6 +455,13 @@ struct SettingsView: View {
                 Picker(loc("화면 언어"), selection: $model.language) { ForEach(Language.allCases, id: \.self) { Text($0.name) } }
                     .stop("language", stop, move: { model.language = step(Language.allCases, model.language, $0) }) {}
                 Text(loc("AI 설명도 이 언어로 씁니다. 사전 뜻은 사전에 적힌 그대로 보입니다.")).font(.caption).foregroundStyle(.secondary)
+            }
+            Section("Apple AI") {
+                LabeledContent(loc("차이 설명과 단어 추천")) {
+                    Text(model.blocked == nil ? loc("사용 가능") : model.blocked == .notReady ? loc("준비 중") : loc("사용할 수 없음"))
+                    if model.blocked == .off { Button(loc("시스템 설정 열기"), action: openAISettings).stop("aiSettings", stop, action: openAISettings) }
+                }
+                Text(model.blocked.map { $0.text + " " + loc("사전 뜻 비교와 단어장은 그대로 쓸 수 있습니다.") } ?? loc("단어를 비교하면 차이를 설명하고, 쓰려는 문장에 맞는 단어를 골라 줍니다. 이 Mac 안에서 동작합니다.")).font(.caption).foregroundStyle(.secondary)
             }
             Section(loc("사용할 사전 (사전 앱에서 체크한 사전)")) {
                 ForEach(model.dictionaries, id: \.id) { d in

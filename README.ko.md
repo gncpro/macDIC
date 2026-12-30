@@ -18,7 +18,7 @@ macDIC은 Mac에 들어 있는 Apple AI 모델을 씁니다. Apple Intelligence�
 
 설명은 앱에서 고른 언어(한국어나 영어)로 나옵니다.
 
-**필요한 환경:** macOS 26 이상, Apple Silicon Mac(M1 이상), 켜져 있는 Apple Intelligence. 쓸 수 없는 Mac에서도 나머지 기능은 모두 됩니다.
+**필요한 환경:** macOS 26 이상, Apple Silicon Mac(M1 이상), 켜져 있는 Apple Intelligence. 쓸 수 없는 Mac에서도 나머지 기능은 모두 되고, 쓸 수 없는 이유는 설정에서 볼 수 있습니다.
 
 **주의할 점:** AI 설명은 틀릴 수 있습니다. 비교하는 단어 가운데 맞는 것이 없어도 하나를 고르므로 사전 뜻과 함께 보세요.
 

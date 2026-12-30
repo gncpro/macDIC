@@ -5,18 +5,32 @@ import FoundationModels
 
 /// 단어 차이를 설명하는 기기 내 Apple AI. 쓸 수 없는 Mac에서는 이유만 알려 주고, 사전 비교는 그대로 쓸 수 있다.
 enum Explainer {
-    static var unavailableReason: String? {
+    /// AI를 쓸 수 없는 까닭
+    enum Blocked: CaseIterable {
+        case oldSystem, off, notReady, language, unsupported
+        var text: String {
+            switch self {
+            case .oldSystem: loc("차이 설명은 macOS 26 이상에서 쓸 수 있습니다.")
+            case .off: loc("시스템 설정에서 Apple Intelligence를 켜면 차이 설명을 볼 수 있습니다.")
+            case .notReady: loc("Apple AI 모델을 준비하는 중입니다. 준비가 끝나면 설명이 자동으로 나옵니다.")
+            case .language: loc("이 Mac의 Apple AI가 이 언어를 지원하지 않습니다.")
+            case .unsupported: loc("이 Mac에서는 Apple AI를 쓸 수 없습니다.")
+            }
+        }
+    }
+
+    static var blocked: Blocked? {
         #if canImport(FoundationModels) && arch(arm64)
-        guard #available(macOS 26, *) else { return loc("차이 설명은 macOS 26 이상에서 쓸 수 있습니다.") }
+        guard #available(macOS 26, *) else { return .oldSystem }
         let model = SystemLanguageModel.default
         switch model.availability {
-        case .available: return model.supportsLocale(Locale(identifier: Language.code)) ? nil : loc("이 Mac의 Apple AI가 이 언어를 지원하지 않습니다.")
-        case .unavailable(.appleIntelligenceNotEnabled): return loc("시스템 설정에서 Apple Intelligence를 켜면 차이 설명을 볼 수 있습니다.")
-        case .unavailable(.modelNotReady): return loc("Apple AI 모델을 준비하는 중입니다. 잠시 뒤 다시 시도하세요.")
-        case .unavailable: return loc("이 Mac에서는 Apple AI를 쓸 수 없습니다.")
+        case .available: return model.supportsLocale(Locale(identifier: Language.code)) ? nil : .language
+        case .unavailable(.appleIntelligenceNotEnabled): return .off
+        case .unavailable(.modelNotReady): return .notReady
+        case .unavailable: return .unsupported
         }
         #else
-        return loc("이 Mac에서는 Apple AI를 쓸 수 없습니다.")
+        return .unsupported
         #endif
     }
 
