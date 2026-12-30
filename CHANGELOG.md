@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.54
+
+### English
+
+- **Listen to words:** Press ⌘L or click Listen to hear a word in American English. Words with two pronunciations, such as lead and record, follow the dictionary.
+- **Choose a language and voice:** In Settings, under Listen, choose one language to hear (English, Korean, Japanese or French) and its voice. You can also follow the macOS system voice.
+
+### 한국어
+
+- **발음 듣기:** ⌘L이나 「듣기」를 누르면 단어를 미국 영어로 읽어 줍니다. lead나 record처럼 발음이 둘인 단어는 사전의 발음대로 읽습니다.
+- **언어와 음성 고르기:** 설정의 「발음 듣기」에서 읽을 언어 하나(영어, 한국어, 일본어, 프랑스어)와 음성을 고릅니다. macOS의 시스템 음성을 따르게 할 수도 있습니다.
+
 ## 0.4.53
 
 ### English

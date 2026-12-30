@@ -5,6 +5,8 @@ struct Card: Identifiable {
     struct Section: Identifiable { let id: String, name: String, senses: [Sense]; var isThesaurus: Bool { thesaurusIDs.contains(id) } }
     let word: String, title: String, pron: String, sections: [Section]
     var language: Foreign? = nil   // 철자만으로는 영어와 구별되지 않는 언어의 말
+    var spoken: [Spoken] = []      // 읽어 줄 말. 발음이 둘 이상이면(record) 차례로 모두 읽는다.
+    var tongue: Tongue? { Tongue.of(word, language: language) }
     var id: String { word }
 
     /// 단어장에 넣을 대표 뜻과 예문
@@ -74,7 +76,7 @@ final class Lookup: @unchecked Sendable {
     }
 
     private static func card(_ w: String, _ d: Dictionaries, _ ids: [String], _ language: Foreign?) -> Card? {
-        var title = w, pron = "", language = language
+        var title = w, pron = "", language = language, readings: [(pron: String, ipa: String)] = []
         let sections = (language.map { l in ids.filter(l.dictionaries.contains) } ?? inOrder(ids, for: w)).compactMap { id -> Card.Section? in
             let entries = d.entries(id, w, in: language)
             // 가나로 찾으면 소리가 같은 단어가 섞이므로, 단어마다 첫 뜻 앞에 표제어를 적는다.
@@ -84,12 +86,14 @@ final class Lookup: @unchecked Sendable {
                 return list
             }
             guard let first = entries.first, !senses.isEmpty else { return nil }
-            if pron.isEmpty, !isHanOrKana(w) { (title, pron) = (language.map { $0.headword(w) != w } == true ? w : first.title, first.pron) }
+            if pron.isEmpty, !isHanOrKana(w) { (title, pron) = (language.map { $0.headword(w) != w } == true ? w : first.title, first.pron); readings = Array(d.readings(id, w).prefix(3)) }
             return Card.Section(id: id, name: d.name(id), senses: Array(senses.prefix(12)))
         }
         // 직접 입력했어도 그 언어의 사전에만 있으면 그 언어의 말이다.
         if language == nil { language = Foreign.allCases.first { l in l.isLatin && sections.allSatisfy { l.dictionaries.contains($0.id) } && d.entries(l.id, w).first?.isFromEnglish != true } }
-        return sections.isEmpty ? nil : Card(word: w, title: title, pron: pron, sections: sections, language: language)
+        if !readings.isEmpty { pron = readings.map(\.pron).joined(separator: "|  |") }
+        let spoken = readings.isEmpty ? [Spoken(text: w)] : readings.map { Spoken(text: w, ipa: $0.ipa) }
+        return sections.isEmpty ? nil : Card(word: w, title: title, pron: pron, sections: sections, language: language, spoken: spoken)
     }
 }
 
@@ -133,7 +137,7 @@ final class Lookup: @unchecked Sendable {
     func canFind(_ l: Foreign) -> Bool { [koID, l.id].allSatisfy { selection.ids.contains($0) && has($0) } }
     var languages: [Foreign] { Foreign.allCases.filter { wanted.contains($0) && canFind($0) } }
     private(set) var origins: [String: Foreign] = [:]   // 다른 언어의 목록에서 고른 단어(소문자)와 그 언어
-    let hotKeys = HotKeyCenter(), updates = Updates(), keyboard = ForcedKeyboard()
+    let hotKeys = HotKeyCenter(), updates = Updates(), keyboard = ForcedKeyboard(), speaker = Speaker()
     let lookup = Lookup(), notebook: Notebook, share: WordShare
     var onSaved: () -> Void = {}, onLanguage: () -> Void = {}
     private var checkedAt = Date.distantPast, isChecking = false
@@ -179,6 +183,10 @@ final class Lookup: @unchecked Sendable {
         input = words.joined(separator: ", ") + (adding && words.count == 1 && !isHangul(words[0]) ? ", " : "")
         search()
     }
+
+    /// 비교하는 단어를 차례로 읽는다.
+    func sayCards() { if tab == .compare { speaker.say(result.cards.filter(canSay).flatMap(\.spoken)) } }
+    func canSay(_ card: Card) -> Bool { card.tongue == speaker.language }
 
     /// 지금 비교하는 단어 (소문자)
     var compared: Set<String> { Set(result.cards.map { $0.word.lowercased() }) }

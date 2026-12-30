@@ -11,8 +11,16 @@ struct Row: Identifiable {
     var compare: [String] = []
     var more: [String] = []           // 펼쳤을 때 보여 줄 예문, 어법, 사전 이름
     var language: Foreign? = nil      // 영어가 아닌 언어의 목록에서 나온 말
+    var sound = "", pos = ""          // 이 뜻의 발음 기호와 품사
 
-    func with(_ kind: Kind) -> Row { Row(kind: kind, word: word, source: source, title: title, detail: detail, copy: copy, saving: saving, compare: compare, more: more, language: language) }
+    func with(_ kind: Kind) -> Row { Row(kind: kind, word: word, source: source, title: title, detail: detail, copy: copy, saving: saving, compare: compare, more: more, language: language, sound: sound, pos: pos) }
+
+    /// 고른 언어로 읽어 줄 말. 활용형을 찾았으면 사전의 원형(word)이 아니라 찾은 그대로(words) 읽는다. 그 언어가 아니면 nil
+    func toSay(_ query: String, in tongue: Tongue) -> String? {
+        func isSame(_ s: String) -> Bool { Tongue.of(s, source: source, language: language) == tongue }
+        guard kind != .back, isSame(word) else { return nil }
+        return kind == .sense && isSame(query) && wordsToCompare(query).count == 1 ? query : word
+    }
 }
 
 /// 어떤 결과를 어떤 순서로 보여 줄지 정한다.
@@ -37,11 +45,11 @@ struct Search {
     func senses(_ id: String, _ query: String, label: Bool = false, in language: Foreign? = nil) -> [Row] {
         dicts.entries(id, query, in: language).flatMap { e in
             e.senses.map { s in
-                let head = e.title + (e.pron.isEmpty ? "" : " |\(e.pron)|")
+                let sound = s.sound.isEmpty ? e.pron : s.sound, head = e.title + (sound.isEmpty ? "" : " |\(sound)|")
                 let title = (label ? "\(query)  —  " : "") + (s.pos.isEmpty ? "" : "[\(s.pos)] ") + s.meaning
                 return Row(kind: .sense, word: e.title, source: id, title: title, detail: head + (s.example.isEmpty ? "" : "   \(s.example)"),
                            copy: s.meaning, saving: (title, s.example), compare: [e.title],
-                           more: (s.examples.isEmpty ? [s.example] : Array(s.examples.prefix(6))) + [s.note, dicts.name(id)], language: language)
+                           more: (s.examples.isEmpty ? [s.example] : Array(s.examples.prefix(6))) + [s.note, dicts.name(id)], language: language, sound: sound, pos: s.pos)
             }
         }
     }

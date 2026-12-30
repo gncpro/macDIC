@@ -159,6 +159,7 @@ import SwiftUI
         return (r?.saving == nil ? [] : [Action(title: loc("저장"), key: "⌘↩", run: save)])
             + (r == nil ? [] : [Action(title: loc("비교·AI 설명"), key: "⌥↩", run: compare)])
             + (canSuggest ? [Action(title: loc("AI 추천"), key: "⌘I", run: suggest)] : [])
+            + (toSay == nil ? [] : [Action(title: loc("듣기"), key: "⌘L", run: speak)])
             + (r?.copy.isEmpty == false ? [Action(title: loc("복사"), key: "⌘C", run: copy)] : [])
             + [Action(title: loc("단어장"), key: "", run: { [weak self] in self?.onOpen(.notebook) }), Action(title: loc("설정"), key: "", run: { [weak self] in self?.onOpen(.settings) })]
     }
@@ -209,6 +210,14 @@ import SwiftUI
         app.compare(words, adding: true, origins: asIs ? [:] : current.map(origins) ?? [:])
         app.keyboard.isHandedOver = true
         onOpen(.compare)
+    }
+
+    /// 고른 줄에서 읽어 줄 말. 없으면 nil
+    private var toSay: String? { current?.toSay(text.trimmingCharacters(in: .whitespacesAndNewlines), in: app.speaker.language) }
+
+    func speak() {
+        guard let r = current, let word = toSay else { return }
+        Task { if let s = await app.lookup.run({ $0.spoken(word, r.source, sound: word == r.word ? r.sound : "", pos: r.pos) }) { app.speaker.say([s]) } }
     }
 
     func copy() {
@@ -351,6 +360,7 @@ final class QuickPanel: NSPanel {
             if let n = Self.digits.firstIndex(of: event.keyCode) { model.choose(n); return true }
             if event.keyCode == 40 { commit(); model.app.keyboard.next(); return true }   // ⌘K
             if event.keyCode == 34 { commit(); model.suggest(); return true }   // ⌘I
+            if event.keyCode == 37 { commit(); model.speak(); return true }   // ⌘L
             if event.keyCode == 8, (firstResponder as? NSTextView)?.selectedRange().length ?? 0 == 0 { model.copy(); return true }
         }
         let edit: [UInt16: Selector] = [0: #selector(NSText.selectAll), 7: #selector(NSText.cut), 8: #selector(NSText.copy(_:)), 9: #selector(NSText.paste), 6: Selector(("undo:"))]

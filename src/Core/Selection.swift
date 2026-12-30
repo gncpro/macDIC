@@ -60,7 +60,8 @@ struct Selection {
 }
 
 let koID = "com.apple.dictionary.ko-en.NewAce", korID = "com.apple.dictionary.ko.NewAce", jaID = "com.apple.dictionary.ja-en.WISDOM"
-let englishIDs = ["com.apple.dictionary.NOAD", "com.apple.dictionary.ODE"]
+let noadID = "com.apple.dictionary.NOAD"
+let englishIDs = [noadID, "com.apple.dictionary.ODE"]
 let thesaurusIDs = ["com.apple.dictionary.OAWT", "com.apple.dictionary.OTE"]
 
 func isHangul(_ s: String) -> Bool { s.range(of: #"\p{Hangul}"#, options: .regularExpression) != nil }

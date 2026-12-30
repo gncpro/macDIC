@@ -56,7 +56,7 @@ fi
 
 if [[ "$what" == test ]]; then
   tmp=$(mktemp -d)
-  swiftc -enable-bare-slash-regex -target "$(uname -m)-apple-macosx14.0" src/Core/*.swift src/App/Notebook.swift src/App/HotKey.swift src/App/Language.swift src/App/Keyboard.swift src/App/Share.swift src/App/KeyStops.swift src/App/ReleaseNotes.swift tests/main.swift -o "$tmp/test"
+  swiftc -enable-bare-slash-regex -target "$(uname -m)-apple-macosx14.0" src/Core/*.swift src/App/Notebook.swift src/App/HotKey.swift src/App/Language.swift src/App/Keyboard.swift src/App/Share.swift src/App/KeyStops.swift src/App/ReleaseNotes.swift src/App/Speech.swift tests/main.swift -o "$tmp/test"
   "$tmp/test"; exit
 fi
 

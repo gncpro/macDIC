@@ -18,7 +18,7 @@ struct RootView: View {
             switch model.tab {
             case .compare: CompareView(model: model, notebook: notebook, stop: $stop)
             case .notebook: NotebookView(model: model, notebook: notebook, stop: $stop)
-            case .settings: SettingsView(model: model, hotKeys: model.hotKeys, updates: model.updates, keyboard: model.keyboard, share: model.share, stop: $stop)
+            case .settings: SettingsView(model: model, hotKeys: model.hotKeys, updates: model.updates, keyboard: model.keyboard, share: model.share, speaker: model.speaker, stop: $stop)
             }
             Divider()
             Text(loc("⇥ ⇧⇥ 옮기기     ←→ 고르기     ↩ 누르기     ⌘1–3 화면 바꾸기     ⌘F 찾기") + "     " + (model.isFromQuick ? loc("esc 검색창으로") : loc("esc 닫기"))).font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -62,6 +62,9 @@ struct RootView: View {
     if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.systempreferences") { NSWorkspace.shared.openApplication(at: app, configuration: .init()) }
 }
 
+/// 음성을 내려받는 시스템 설정의 「읽기 및 말하기」를 연다.
+@MainActor func openVoiceSettings() { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Accessibility-Settings.extension?AX_FEATURE_SPOKENCONTENT")!) }
+
 // MARK: - 찾기·비교
 
 struct CompareView: View {
@@ -76,7 +79,7 @@ struct CompareView: View {
         if cards.count > 1 { ids += model.sentence.isEmpty ? ["sentence"] : ["sentence", "ask"] }
         if !model.result.candidates.isEmpty { ids.append("candidates") }
         if cards.count > 1 { ids += canTurnOnAI ? ["saveAll", "aiSettings"] : ["saveAll"] }
-        for c in cards { ids.append("save-" + c.word); ids += c.sections.filter(\.isThesaurus).map { "syn-\(c.word)-\($0.id)" } }
+        for c in cards { ids += model.canSay(c) ? ["say-" + c.word, "save-" + c.word] : ["save-" + c.word]; ids += c.sections.filter(\.isThesaurus).map { "syn-\(c.word)-\($0.id)" } }
         return ids + ["tabs"]
     }
     private var canTurnOnAI: Bool { model.blocked == .off && model.ai == .message(Explainer.Blocked.off.text) }
@@ -178,6 +181,11 @@ struct CardView: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(card.title).font(.title2.bold()).textSelection(.enabled)
                 if !card.pron.isEmpty { Text("|\(card.pron)|").foregroundStyle(.secondary) }
+                if model.canSay(card) {
+                    Button { model.speaker.say(card.spoken) } label: { Image(systemName: "speaker.wave.2") }
+                        .buttonStyle(.borderless).help(loc("발음 듣기 (⌘L: 모든 단어)")).accessibilityLabel(loc("발음 듣기"))
+                        .stop("say-" + card.word, stop) { model.speaker.say(card.spoken) }
+                }
                 Spacer(minLength: 0)
                 let saved = notebook.contains([card.title])
                 Button { model.toggleSaved(card) } label: { Image(systemName: saved ? "bookmark.fill" : "bookmark") }
@@ -367,6 +375,7 @@ struct SettingsView: View {
     @ObservedObject var updates: Updates
     @ObservedObject var keyboard: ForcedKeyboard
     @ObservedObject var share: WordShare
+    @ObservedObject var speaker: Speaker
     @State private var login = SMAppService.mainApp.status == .enabled
     @State private var loginProblem = ""
     @State private var autoCheck = false
@@ -377,7 +386,7 @@ struct SettingsView: View {
 
     private var order: [String] {
         var ids = hotKeys.current == nil ? ["hotkey"] : ["hotkey", "hotkeyClear"]
-        ids += ["cloud", "keyboard", "language"] + (model.blocked == .off ? ["aiSettings"] : [])
+        ids += ["cloud", "keyboard", "language"] + (model.blocked == .off ? ["aiSettings"] : []) + ["tongue", "voice", "voiceTest", "voiceSettings", "wake"]
         ids += model.dictionaries.map { "dict-" + $0.id }
         ids += model.has(koID) ? choices.map { "also-" + $0.rawValue } : []
         ids += ["finder", "split"] + (share.isCloud ? [] : ["share"]) + ["login", "update", "autoCheck"]
@@ -463,6 +472,21 @@ struct SettingsView: View {
                 }
                 Text(model.blocked.map { $0.text + " " + loc("사전 뜻 비교와 단어장은 그대로 쓸 수 있습니다.") } ?? loc("단어를 비교하면 차이를 설명하고, 쓰려는 문장에 맞는 단어를 골라 줍니다. 이 Mac 안에서 동작합니다.")).font(.caption).foregroundStyle(.secondary)
             }
+            Section(loc("발음 듣기")) {
+                Picker(loc("읽을 언어"), selection: $speaker.language) { ForEach(Tongue.allCases, id: \.self) { Text($0.name).tag($0) } }
+                    .stop("tongue", stop, move: { speaker.language = step(Tongue.allCases, speaker.language, $0) }) {}
+                Picker(loc("음성"), selection: $speaker.voice) { ForEach(voices, id: \.name) { Text($0.label).tag($0.name) } }
+                    .stop("voice", stop, move: { speaker.voice = step(voices.map(\.name), speaker.voice, $0) }) {}
+                LabeledContent(loc("소리 확인")) {
+                    Button(loc("들어 보기"), action: tryVoice).stop("voiceTest", stop, action: tryVoice)
+                    Button(loc("음성 내려받기…"), action: openVoiceSettings).stop("voiceSettings", stop, action: openVoiceSettings)
+                }
+                Text(speaker.voice == "system" && speaker.installed.system.isEmpty ? loc("지금 시스템 음성은 이 언어를 읽을 수 없어 자동으로 고른 음성을 씁니다.") : loc("macOS의 음성으로 한 언어만 읽습니다. 더 자연스러운 음성은 시스템 설정에서 시스템 음성 옆의 ⓘ를 눌러 받을 수 있습니다.") + (speaker.language == .en ? " " + loc("추천: Nathan(고품질)") : "")).font(.caption).foregroundStyle(.secondary)
+                Toggle(loc("첫소리 잘림 방지"), isOn: $speaker.wakes).stop("wake", stop) { speaker.wakes.toggle() }
+                Text(loc("스피커나 앰프가 조용할 때 저절로 쉬어 첫 단어의 앞이 잘리면 켜세요. 작은 소리를 먼저 보내 깨웁니다.")).font(.caption).foregroundStyle(.secondary)
+            }
+            .task(id: speaker.language) { await speaker.refresh() }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in Task { await speaker.refresh() } }
             Section(loc("사용할 사전 (사전 앱에서 체크한 사전)")) {
                 ForEach(model.dictionaries, id: \.id) { d in
                     Toggle(d.name, isOn: Binding { model.selection.ids.contains(d.id) } set: { model.setDictionary(d.id, on: $0) })
@@ -536,6 +560,14 @@ struct SettingsView: View {
             }
         }
     }
+
+    /// 고를 수 있는 음성. 골라 둔 음성이 지워졌어도 무엇을 골랐는지 보이게 한다.
+    private var voices: [Voices.Voice] {
+        let v = speaker.installed, now = speaker.voice
+        let first = [Voices.Voice(name: "", label: v.auto.isEmpty ? loc("자동") : loc("자동: %@", v.auto)), Voices.Voice(name: "system", label: v.system.isEmpty ? loc("시스템 설정 따름") : loc("시스템 설정 따름: %@", v.system))]
+        return first + v.all + (now.isEmpty || now == "system" || v.all.contains { $0.name == now } ? [] : [Voices.Voice(name: now, label: now)])
+    }
+    private func tryVoice() { speaker.say((speaker.language == .en ? ["words", "world", "serendipity"] : [speaker.language.hello]).map { Spoken(text: $0) }) }
 
     private var changes: some View {
         VStack(alignment: .leading, spacing: 6) {

@@ -275,6 +275,25 @@ func check(_ ok: Bool, _ name: String) { print(ok ? "통과" : "실패", name); 
     let bare = code.split(separator: "\n").filter { !$0.contains(/^\s*\/\//) }.map { $0.replacing(/loc\("(?:[^"\\]|\\.)*"/, with: "").replacing(/\s\/\/ .*$/, with: "") }
         .filter { $0.contains(/"[^"]*[가-힣][^"]*"/) && !$0.contains("isSensitive") && !$0.contains("예: ") && !$0.contains("case .ko:") && !$0.contains("@Guide(") && !$0.contains("(\"한\", .blue)") && !$0.contains("\"ko\": \"한\"") }
     check(bare.isEmpty, "번역 없이 쓴 한글 없음 \(bare)")
+    // 발음 기호: 한영사전 표기와 미국 사전의 철자식 표기를 음성이 읽는 기호로
+    let ko = ["liːd": "ˈlid", "led": "ˈlɛd", "rikɔ́ːrd": "rɪˈkɔrd", "rékərd": "ˈrɛkərd", "wuːndː": "ˈwund", "wɔ́ːtər": "ˈwɔɾər", "hʌ́mbl": "ˈhʌmbəl", "tʃəːrtʃ": "ˈtʃɜrtʃ", "kəríər": "kəˈrir", "liːd, led": "ˈlid"]
+    check(ko.allSatisfy { spokenIPA($0, respelling: false) == $1 }, "발음 기호(한영) \(ko.keys.sorted().map { spokenIPA($0, respelling: false) ?? "없음" })")
+    let us = ["lēd": "ˈlid", "led": "ˈlɛd", "rəˈkôrd": "rəˈkɔrd", "ˈrekərd": "ˈrɛkərd", "ˈT͟Hisəl": "ˈðɪsəl", "bās": "ˈbeɪs", "bas": "ˈbæs", "wo͞ond": "ˈwund"]
+    check(us.allSatisfy { spokenIPA($0, respelling: true) == $1 }, "발음 기호(미국) \(us.keys.sorted().map { spokenIPA($0, respelling: true) ?? "없음" })")
+    check(spokenIPA("학교", respelling: false) == nil && spokenIPA("", respelling: true) == nil && spokenIPA("-", respelling: false) == nil, "읽을 수 없는 발음 기호")
+    // 무엇을 읽을지: 활용형은 찾은 그대로, 한글과 다른 언어는 읽지 않음
+    let words = Row(kind: .sense, word: "word", source: koID)
+    check(words.toSay("words", in: .en) == "words" && words.toSay("word, world", in: .en) == "word" && words.toSay("낱말", in: .en) == "word" && words.toSay("words", in: .ko) == nil, "찾은 그대로 읽기")
+    check(Row(kind: .guess, word: "receive").toSay("recieve", in: .en) == "receive" && Row(kind: .korean, word: "proposal", source: koID).toSay("제안", in: .en) == "proposal", "추천 단어와 후보 읽기")
+    let korean = Row(kind: .sense, word: "완성도", source: korID), japanese = Row(kind: .korean, word: "謙遜", source: jaID, language: .ja), french = Row(kind: .sense, word: "manger", source: Foreign.fr.id)
+    check([korean, japanese, french].allSatisfy { $0.toSay($0.word, in: .en) == nil }, "영어를 고르면 다른 언어는 읽지 않음")
+    check(korean.toSay("완성도", in: .ko) == "완성도" && japanese.toSay("겸손", in: .ja) == "謙遜" && french.toSay("manger", in: .fr) == "manger" && Row(kind: .back, word: "겸손").toSay("humility", in: .ko) == nil, "고른 언어 하나만 읽기")
+    // 소리 다듬기: 큰 s 소리는 누르고 모음은 그대로 둔다.
+    let rate = 22050.0, vowel = (0..<4410).map { Float(0.5 * sin(2 * .pi * 300 * Double($0) / rate)) }, hiss = (0..<4410).map { Float(0.4 * sin(2 * .pi * 6000 * Double($0) / rate)) }
+    let soft = Sound.soften(vowel + hiss, rate: rate), loud = { (x: ArraySlice<Float>) in x.map(abs).max() ?? 0 }
+    check(soft.count == 8820 && abs(loud(soft[1000..<3400]) - 0.5) < 0.02 && loud(soft[5400..<7800]) < 0.12, "큰 s 소리 줄이기 \(loud(soft[1000..<3400])) \(loud(soft[5400..<7800]))")
+    check(Sound.trim([0, 0, 0.5, 0, -0.2, 0.001]) == [0.5, 0, -0.2] && Sound.trim([0, 0]).isEmpty && Sound.wav([0, 1], rate: rate).count == 48, "앞뒤 조용한 부분 떼기, 소리 파일")
+    check(SpeechHelper.argument != Dictionaries.listArgument && (try? JSONDecoder().decode(SpeechRequest.self, from: JSONEncoder().encode(SpeechRequest(items: [Spoken(text: "lead", ipa: "ˈlɛd")])))) == SpeechRequest(items: [Spoken(text: "lead", ipa: "ˈlɛd")]), "읽기 요청 주고받기")
     // 업데이트 창에 보일 바뀐 점: 쓰는 언어로, 설치된 버전보다 새로운 것만
     let notes = NSAttributedString(string: "0.4.51\nEnglish\n• New A\n한국어\n• 새 가\n0.4.50\nEnglish\n• New B\n한국어\n• 새 나\n0.4.9\nEnglish\n• Old\n한국어\n• 옛것\n")
     func shown(_ from: String, _ language: String) -> [String]? { ReleaseNotes.trimmed(notes, after: from, language: language)?.string.split(separator: "\n").map(String.init) }

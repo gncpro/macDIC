@@ -5,6 +5,8 @@ import SwiftUI
 @main enum Main {
     @MainActor static func main() {
         if CommandLine.arguments.contains(Dictionaries.listArgument) { Dictionaries.printStatus(); return }
+        if CommandLine.arguments.contains(SpeechHelper.listArgument) { SpeechHelper.printVoices(); return }
+        if CommandLine.arguments.contains(SpeechHelper.argument) { SpeechHelper.serve(); return }
         let app = NSApplication.shared, delegate = AppDelegate()
         app.delegate = delegate
         app.setActivationPolicy(.accessory)
@@ -175,6 +177,7 @@ import SwiftUI
     @objc private func openSettings() { model.tab = .settings; show() }
     @objc private func openAbout() { model.openAbout(); show() }
     @objc private func find() { model.findKey.send() }
+    @objc private func listen() { model.sayCards() }
     @objc private func openShortcut() { openSettings() }   // 같은 동작을 쓰면 macOS가 톱니바퀴 그림을 두 번 붙인다.
     @objc private func checkForUpdates() { NSApp.activate(); model.updates.check() }
     @objc private func chooseKeyboard(_ item: NSMenuItem) { (item.representedObject as? String).map { model.keyboard.id = $0 } }
@@ -286,7 +289,7 @@ import SwiftUI
         main.addItem(sub(loc("편집"), [(loc("실행 취소"), Selector(("undo:")), "z"), (loc("다시 실행"), Selector(("redo:")), "Z"), (loc("오려두기"), #selector(NSText.cut), "x"),
                                 (loc("복사"), #selector(NSText.copy), "c"), (loc("붙여넣기"), #selector(NSText.paste), "v"), (loc("모두 선택"), #selector(NSText.selectAll), "a")]))
         main.addItem(sub(loc("보기"), [(loc("찾기·비교"), #selector(openCompare), "1"), (loc("단어장"), #selector(openNotebook), "2"), (loc("설정"), #selector(openSettings), "3"),
-                                (loc("설정 열기…"), #selector(openShortcut), ","), (loc("찾기"), #selector(find), "f")]))
+                                (loc("설정 열기…"), #selector(openShortcut), ","), (loc("찾기"), #selector(find), "f"), (loc("발음 듣기"), #selector(listen), "l")]))
         main.addItem(sub(loc("윈도우"), [(loc("닫기"), #selector(NSWindow.performClose), "w")]))
         return main
     }

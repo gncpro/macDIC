@@ -197,8 +197,8 @@ func clean(_ s: String) -> String {
     return t.trimmingCharacters(in: CharacterSet(charactersIn: " ;:,"))
 }
 
-/// note: 제목에서는 빼고 크게 보기에만 넣는 문형·어법 설명
-struct Sense { var pos = "", meaning = "", example = "", note = "", examples: [String] = [] }
+/// note: 제목에서는 빼고 크게 보기에만 넣는 문형·어법 설명, sound: 품사마다 발음이 다를 때(record) 그 품사의 발음
+struct Sense { var pos = "", meaning = "", example = "", note = "", examples: [String] = [], sound = "" }
 
 /// 비교용 표기: 소문자로 바꾸고 글자·숫자가 아닌 것은 띄어쓰기로 본다.
 func key(_ s: String) -> String {
@@ -249,7 +249,8 @@ struct Entry {
         guard let start = html.range(of: "<html"),
               let doc = try? XMLDocument(xmlString: String(html[start.lowerBound...]), options: [.nodeLoadExternalEntitiesNever, .nodePreserveWhitespace]),
               let entry = doc.rootElement()?.first("entry") ?? doc.rootElement()?.elements(forName: "body").first?.elements.first else { return nil }
-        let sound = entry.first("ph", skip: ["gramb", "sg"])?.text ?? ""
+        // 표제어에 발음이 없고 품사마다 있으면 첫 품사의 것을 쓴다. 파생어(recordable)의 발음은 쓰지 않는다.
+        let sound = entry.first("ph", skip: Self.sub.union(["gramb", "sg"]))?.text ?? (entry.all("gramb", skip: Self.sub) + entry.all("se1", skip: Self.sub)).lazy.map(Self.sound).first { !$0.isEmpty } ?? ""
         self.init(id: entry.attribute(forName: "id")?.stringValue ?? UUID().uuidString,
                   title: entry.attribute(forName: "d:title")?.stringValue ?? entry.first("hw")?.text ?? entry.elements(forName: "h1").first?.text ?? "",
                   pron: sound.contains(where: \.isLetter) ? sound : "", root: entry, isPhrase: false)   // 일본어 사전의 악센트 번호(0, 1…)는 발음이 아니다.
@@ -297,6 +298,12 @@ struct Entry {
         var e = self; e.picked = Array((direct + byExample).prefix(3)); return e
     }
 
+    /// 품사 묶음의 머리에 적힌 발음. "-kɔːd"처럼 줄여 쓴 것과 활용형의 발음은 쓰지 않는다.
+    private static func sound(_ group: XMLElement) -> String {
+        let s = group.elements.first { $0.classes.contains("x_xdh") }?.first("ph", skip: ["infg", "frmg"])?.text ?? ""
+        return s.contains(where: \.isLetter) && !s.contains("-") && !s.contains("–") ? s : ""
+    }
+
     private static let sub: Set<Substring> = ["subEntryBlock", "subEntry", "idmsec", "idmb", "drvsec"]
     /// 뜻이 아닌 부분: 번호, 품사, 예문, 하위 뜻, 숙어
     private static let notMeaning: Set<Substring> = sub.union(["sn", "x_xdh", "x_xoh", "ps", "gr", "idm", "exg", "semb", "xrg", "box"])
@@ -313,7 +320,7 @@ struct Entry {
 
     /// 영한사전처럼 번역어로 풀이한 사전
     private var translations: [Sense] {
-        func senses(_ e: XMLElement, _ pos: String) -> [Sense] {
+        func senses(_ e: XMLElement, _ pos: String, _ sound: String = "") -> [Sense] {
             var m = clean(e.elements.filter { $0.classes.isDisjoint(with: Self.notMeaning) }.map { $0.stringValue ?? "" }.joined())
             var notes = e.elements.filter { $0.classes.contains("box") }.map(\.text)
             let examples = e.elements.filter { $0.classes.contains("exg") }.map { x in
@@ -329,11 +336,11 @@ struct Entry {
             if m.hasPrefix("["), m.hasSuffix("]"), !m.dropLast().contains("]") { m = "" }
             // 뜻풀이 없이 예문으로만 설명하는 항목은 그 예문을 뜻으로 쓴다.
             if m.isEmpty, e.classes.contains("semb"), e.all("semb", skip: Self.sub).isEmpty { m = ex }
-            let own = m.isEmpty ? [] : [Sense(pos: pos, meaning: m, example: ex == m ? "" : ex, note: notes.joined(separator: "\n"), examples: examples)]
-            return own + e.all("semb", skip: Self.sub).flatMap { senses($0, pos) }
+            let own = m.isEmpty ? [] : [Sense(pos: pos, meaning: m, example: ex == m ? "" : ex, note: notes.joined(separator: "\n"), examples: examples, sound: sound)]
+            return own + e.all("semb", skip: Self.sub).flatMap { senses($0, pos, sound) }
         }
         if isPhrase { return senses(root, root.first("gr")?.text.trimmingCharacters(in: CharacterSet(charactersIn: "『』")) ?? "") }
-        return root.all("gramb", skip: Self.sub).flatMap { senses($0, $0.first("ps")?.text ?? "") }
+        return root.all("gramb", skip: Self.sub).flatMap { senses($0, $0.first("ps")?.text ?? "", Self.sound($0)) }
     }
 
     /// 옥스퍼드 계열 사전의 품사별 묶음
@@ -347,6 +354,7 @@ struct Entry {
             let all = g.node.all("msDict", skip: Self.sub), main = all.filter { !$0.classes.contains("t_subsense") }
             // "can의 과거형"처럼 참조뿐인 항목은 하위 뜻까지 보여 준다.
             let list = !everything && main.contains { $0.first("df") != nil } ? main : all
+            let sound = Self.sound(g.node)
             return list.compactMap { s in
                 var m = s.first("df")?.text ?? ""
                 if m.isEmpty, let ref = s.first("xrg") {
@@ -355,7 +363,7 @@ struct Entry {
                 }
                 guard !m.isEmpty else { return nil }
                 let form = s.first("fg", skip: ["eg"]).map { $0.text + " " } ?? ""
-                return Sense(pos: g.pos, meaning: form + m, example: example(s), examples: everything ? s.all("ex").map(\.text) : [])
+                return Sense(pos: g.pos, meaning: form + m, example: example(s), examples: everything ? s.all("ex").map(\.text) : [], sound: sound)
             }
         }
     }
