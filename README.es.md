@@ -6,7 +6,9 @@ Busca, compara y reúne palabras inglesas con los diccionarios incluidos en macO
 
 <img src="docs/macdic-en.png" width="600" alt="Pantallas de macDIC: buscar una palabra, comparar palabras parecidas con la IA de Apple y guardarlas en la lista">
 
-macDIC es una **app para la barra de menús** que funciona por sí sola, sin instalar nada más. Requiere macOS 14 o posterior (26 o posterior para las explicaciones con IA) y está disponible en coreano e inglés.
+**[⬇ Descargar macDIC](https://github.com/gncpro/macDIC/releases/latest)**
+
+macDIC es una **app para la barra de menús** que funciona por sí sola, sin instalar nada más. Requiere macOS 14 o posterior (las explicaciones con IA necesitan macOS 26 o posterior y un Mac con chip de Apple) y está disponible en coreano e inglés.
 
 ## IA de Apple
 

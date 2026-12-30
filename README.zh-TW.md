@@ -6,7 +6,9 @@
 
 <img src="docs/macdic-en.png" width="600" alt="macDIC 畫面：查單字、用 Apple AI 比較相近的單字、單字本">
 
-macDIC 是一款可獨立使用的**選單列 App**，不需安裝其他軟體。需要 macOS 14 或以上版本（AI 說明需 26 或以上版本），介面語言為韓文和英文。
+**[⬇ 下載 macDIC](https://github.com/gncpro/macDIC/releases/latest)**
+
+macDIC 是一款可獨立使用的**選單列 App**，不需安裝其他軟體。需要 macOS 14 或以上版本（AI 說明需 macOS 26 或以上版本以及搭載 Apple 晶片的 Mac），介面語言為韓文和英文。
 
 ## Apple AI
 

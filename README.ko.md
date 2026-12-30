@@ -6,7 +6,9 @@ macOS에 들어 있는 사전으로 영어 단어를 찾고, 비슷한 단어를
 
 <img src="docs/macdic-ko.png" width="600" alt="macDIC 화면: 단어 검색, Apple AI로 비슷한 단어 비교, 단어장">
 
-macDIC은 다른 프로그램 없이 단독으로 쓰는 **메뉴 막대 앱**입니다. macOS 14 이상에서 동작하고(AI 설명은 26 이상), 화면 언어는 한국어와 영어입니다.
+**[⬇ macDIC 내려받기](https://github.com/gncpro/macDIC/releases/latest)**
+
+macDIC은 다른 프로그램 없이 단독으로 쓰는 **메뉴 막대 앱**입니다. macOS 14 이상에서 동작하고(AI 설명은 macOS 26 이상, Apple Silicon Mac), 화면 언어는 한국어와 영어입니다.
 
 ## Apple AI
 

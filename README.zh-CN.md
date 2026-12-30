@@ -6,7 +6,9 @@
 
 <img src="docs/macdic-en.png" width="600" alt="macDIC 界面：查单词、用 Apple AI 比较近义词、单词本">
 
-macDIC 是一款可独立使用的**菜单栏应用**，无需安装其他软件。需要 macOS 14 或更高版本（AI 讲解需 26 或更高版本），界面语言为韩语和英语。
+**[⬇ 下载 macDIC](https://github.com/gncpro/macDIC/releases/latest)**
+
+macDIC 是一款可独立使用的**菜单栏应用**，无需安装其他软件。需要 macOS 14 或更高版本（AI 讲解需 macOS 26 或更高版本以及搭载 Apple 芯片的 Mac），界面语言为韩语和英语。
 
 ## Apple AI
 

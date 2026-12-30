@@ -6,7 +6,9 @@ macOS に内蔵された辞書を使って、英単語を調べ、似た単語�
 
 <img src="docs/macdic-en.png" width="600" alt="macDICの画面：単語の検索、Apple AIによる類義語の比較、単語帳">
 
-macDIC は、ほかのソフトなしで単独で使える**メニューバーアプリ**です。macOS 14 以降で動作し（AI の解説は 26 以降）、表示言語は韓国語と英語です。
+**[⬇ macDIC をダウンロード](https://github.com/gncpro/macDIC/releases/latest)**
+
+macDIC は、ほかのソフトなしで単独で使える**メニューバーアプリ**です。macOS 14 以降で動作し（AI の解説は macOS 26 以降の Apple シリコン搭載 Mac が必要）、表示言語は韓国語と英語です。
 
 ## Apple AI
 

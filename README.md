@@ -6,7 +6,9 @@ Look up, compare, and collect English words using the dictionaries built into ma
 
 <img src="docs/macdic-en.png" width="600" alt="macDIC in three steps: look up a word, compare similar words with Apple AI, and save words to your list">
 
-macDIC is a **menu bar app** that works on its own. It needs macOS 14 or later (26 or later for AI explanations) and is available in English and Korean.
+**[⬇ Download macDIC](https://github.com/gncpro/macDIC/releases/latest)**
+
+macDIC is a **menu bar app** that works on its own. It needs macOS 14 or later (AI explanations need macOS 26 or later and a Mac with Apple silicon) and is available in English and Korean.
 
 ## Apple AI
 
