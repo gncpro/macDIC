@@ -70,6 +70,12 @@ macDIC 使用 Mac 内置的 Apple AI 模型，也就是 Apple 智能所用的模
 
 如果没有 Developer ID 证书，应用的签名仅供在自己的 Mac 上使用。
 
+## 支持
+
+macDIC 免费使用。如果觉得有帮助，欢迎请我喝杯咖啡 :)
+
+[![Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/beret21)
+
 ## 许可
 
 macDIC 是采用 [MIT 许可证](LICENSE.txt)的免费开源软件。只要保留版权声明，任何人都可以使用、修改和再分发。该许可证仅适用于 macDIC，词典内容的权利归各出版社所有。更新功能使用 [Sparkle](https://sparkle-project.org)，它有自己的许可证。

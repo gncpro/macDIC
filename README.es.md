@@ -70,6 +70,12 @@ Necesitas Xcode 26 o posterior.
 
 Sin un certificado Developer ID, la app se firma solo para usarla en tu propio Mac.
 
+## Apoya el proyecto
+
+macDIC es gratis. Si te resulta útil, puedes invitarme a un café :)
+
+[![Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/beret21)
+
 ## Licencia
 
 macDIC es software gratuito y de código abierto con [licencia MIT](LICENSE.txt). Cualquiera puede usarlo, modificarlo y redistribuirlo si conserva el aviso de copyright. La licencia cubre solo macDIC; el contenido de los diccionarios pertenece a sus editoriales. De las actualizaciones se encarga [Sparkle](https://sparkle-project.org), que tiene su propia licencia.

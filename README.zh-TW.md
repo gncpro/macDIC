@@ -70,6 +70,12 @@ macDIC 使用 Mac 內建的 Apple AI 模型，也就是 Apple Intelligence 所�
 
 如果沒有 Developer ID 憑證，App 的簽章僅供在自己的 Mac 上使用。
 
+## 支持
+
+macDIC 免費使用。如果覺得有幫助，歡迎請我喝杯咖啡 :)
+
+[![Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/beret21)
+
 ## 授權
 
 macDIC 是採用 [MIT 授權條款](LICENSE.txt)的免費開源軟體。只要保留著作權聲明，任何人都可以使用、修改和再散布。此授權僅適用於 macDIC，辭典內容的權利屬於各出版社。更新功能使用 [Sparkle](https://sparkle-project.org)，它有自己的授權條款。

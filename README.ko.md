@@ -70,6 +70,12 @@ Xcode 26 이상이 필요합니다.
 
 Developer ID 인증서가 없으면 내 Mac에서만 쓸 수 있게 서명합니다.
 
+## 후원
+
+macDIC은 무료입니다. 도움이 되셨다면 커피 한 잔 사 주세요 :)
+
+[![Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/beret21)
+
 ## 라이선스
 
 macDIC은 [MIT 라이선스](LICENSE.txt)를 따르는 무료 오픈소스입니다. 저작권 표시를 남기면 누구나 쓰고, 고치고, 다시 배포할 수 있습니다. 이 라이선스는 macDIC에만 적용되며, 사전 내용의 권리는 각 출판사에 있습니다. 업데이트에는 별도 라이선스가 적용되는 [Sparkle](https://sparkle-project.org)을 씁니다.
